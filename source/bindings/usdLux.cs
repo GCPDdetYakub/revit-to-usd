@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: read UTF-8 strings from native core with stringutil.convertUTF8String
 //
 
 using System;
@@ -18,7 +19,7 @@ public class cylinderLight
     public static string define(long stage_id, string parent_path, string name, float length, float radius, float intensity)
     {
         IntPtr intPtr = pxr_usd_defineCylinderLight(stage_id, Encoding.UTF8.GetBytes(parent_path), Encoding.UTF8.GetBytes(name), length, radius, intensity);
-        return System.Runtime.InteropServices.Marshal.PtrToStringAnsi(intPtr);
+        return global::usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 }
 
@@ -30,7 +31,7 @@ public class diskLight
     public static string define(long stage_id, string parent_path, string name, float radius, float intensity)
     {
         IntPtr intPtr = pxr_usd_defineDiskLight(stage_id, Encoding.UTF8.GetBytes(parent_path), Encoding.UTF8.GetBytes(name), radius, intensity);
-        return System.Runtime.InteropServices.Marshal.PtrToStringAnsi(intPtr);
+        return global::usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 }
 
@@ -42,7 +43,7 @@ public class sphereLight
     public static string define(long stage_id, string parent_path, string name, float radius, float intensity)
     {
         IntPtr intPtr = pxr_usd_defineSphereLight(stage_id, Encoding.UTF8.GetBytes(parent_path), Encoding.UTF8.GetBytes(name), radius, intensity);
-        return System.Runtime.InteropServices.Marshal.PtrToStringAnsi(intPtr);
+        return global::usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 }
 

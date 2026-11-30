@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: convert relative URL paths to/from UTF-8 explicitly
 //
 
 #include "UriUtils.h"
@@ -64,8 +65,8 @@ std::string usd::exporter::revit::core::detail::makeRelativeUrl(const char* base
         return "";
     }
 
-    std::filesystem::path basePath(baseUrl);
-    std::filesystem::path otherPath(otherUrl);
+    std::filesystem::path basePath = std::filesystem::u8path(baseUrl);
+    std::filesystem::path otherPath = std::filesystem::u8path(otherUrl);
     std::filesystem::path baseDirectory = basePath.parent_path();
     if (baseDirectory.empty())
     {
@@ -83,5 +84,5 @@ std::string usd::exporter::revit::core::detail::makeRelativeUrl(const char* base
         relativePath = otherPath;
     }
 
-    return normalizePath(relativePath.string());
+    return normalizePath(relativePath.u8string());
 }

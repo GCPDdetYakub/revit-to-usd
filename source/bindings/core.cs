@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: read UTF-8 strings from native core with stringutil.convertUTF8String
 //
 
 using System;
@@ -337,7 +338,7 @@ public class core
     // CameraAlgo.
     public static string defineCamera(long stage_id, string prim_path, IntPtr cameraData)
     {
-        return System.Runtime.InteropServices.Marshal.PtrToStringAnsi(usd_exporter_revit_core_defineCamera(stage_id, Encoding.UTF8.GetBytes(prim_path), cameraData));
+        return usd.exporter.revit.stringutil.convertUTF8String(usd_exporter_revit_core_defineCamera(stage_id, Encoding.UTF8.GetBytes(prim_path), cameraData));
     }
 
     public static string defineCameraEx(
@@ -356,7 +357,7 @@ public class core
         float focusDistance = 0.0f
     )
     {
-        return System.Runtime.InteropServices.Marshal.PtrToStringAnsi(usd_exporter_revit_core_defineCameraEx(
+        return usd.exporter.revit.stringutil.convertUTF8String(usd_exporter_revit_core_defineCameraEx(
             stage_id,
             Encoding.UTF8.GetBytes(prim_path),
             transform,
@@ -377,7 +378,7 @@ public class core
     public static string defineRectLight(long stage_id, string prim_path, float width, float height, float intensity, string texturePath = "")
     {
         IntPtr intPtr = usd_exporter_revit_core_defineRectLight(stage_id, Encoding.UTF8.GetBytes(prim_path), width, height, intensity, (texturePath == "") ? null : Encoding.UTF8.GetBytes(texturePath));
-        return System.Runtime.InteropServices.Marshal.PtrToStringAnsi(intPtr);
+        return usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 
     // LightCompatibility.
@@ -412,13 +413,13 @@ public class core
     public static string createMaterial(long stage_id, string parent, string name)
     {
         IntPtr intPtr = usd_exporter_revit_core_createMaterial(stage_id, Encoding.UTF8.GetBytes(parent), Encoding.UTF8.GetBytes(name));
-        return System.Runtime.InteropServices.Marshal.PtrToStringAnsi(intPtr);
+        return usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 
     public static string createMdlShader(long stage_id, string prim_path, string name, string mdlPath, string module, bool connectMaterialOutputs = true)
     {
         IntPtr intPtr = usd_exporter_revit_core_createMdlShader(stage_id, Encoding.UTF8.GetBytes(prim_path), Encoding.UTF8.GetBytes(name), Encoding.UTF8.GetBytes(mdlPath), Encoding.UTF8.GetBytes(module), connectMaterialOutputs);
-        return System.Runtime.InteropServices.Marshal.PtrToStringAnsi(intPtr);
+        return usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 
     public static bool createMdlShaderInputAsset(long stage_id, string material_path, string input_name, string value, ColorSpace color_space)
@@ -459,7 +460,7 @@ public class core
     public static string defineOmniPbrMaterial(long stage_id, string prim_path, GfVec3f color, float opacity = 1.0f, float roughness = 0.5f, float metallic = 0.0f)
     {
         IntPtr intPtr = usd_exporter_revit_core_defineOmniPbrMaterial(stage_id, Encoding.UTF8.GetBytes(prim_path), color, opacity, roughness, metallic);
-        return System.Runtime.InteropServices.Marshal.PtrToStringAnsi(intPtr);
+        return usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 
     public static bool addEmissiveColorToPbrMaterial(long stage_id, string material_path, GfVec3f color, float intensity = 1000.0f)
@@ -500,7 +501,7 @@ public class core
     public static string defineOmniGlassMaterial(long stage_id, string prim_path, GfVec3f color, float indexOfRefraction = 1.491f, float roughness = 0.02f)
     {
         IntPtr intPtr = usd_exporter_revit_core_defineOmniGlassMaterial(stage_id, Encoding.UTF8.GetBytes(prim_path), color, indexOfRefraction, roughness);
-        return System.Runtime.InteropServices.Marshal.PtrToStringAnsi(intPtr);
+        return usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 
     // MeshAlgo.
@@ -554,7 +555,7 @@ public class core
             displayOpacityIndices,
             (displayOpacityIndices != null) ? displayOpacityIndices.Length : 0
         );
-        return System.Runtime.InteropServices.Marshal.PtrToStringAnsi(intPtr);
+        return usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 
     // PrimAlgo.
@@ -572,7 +573,7 @@ public class core
     public static string getValidPrimName(long stage_id, string name)
     {
         IntPtr intPtr = usd_exporter_revit_core_getValidPrimName(stage_id, Encoding.UTF8.GetBytes(name));
-        return System.Runtime.InteropServices.Marshal.PtrToStringAnsi(intPtr);
+        return usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 
     public static string[] getValidPrimNames(long stage_id, string[] names, string[] reservedNames = null)
@@ -604,7 +605,7 @@ public class core
 
         string[] stringBuffer = new string[returnCount];
         for (int i = 0; i < returnCount; ++i)
-            stringBuffer[i] = System.Runtime.InteropServices.Marshal.PtrToStringAnsi(ptrBuff[i]);
+            stringBuffer[i] = usd.exporter.revit.stringutil.convertUTF8String(ptrBuff[i]);
         return stringBuffer;
     }
 
@@ -659,7 +660,7 @@ public class core
     public static string defineXform(long stage_id, string prim_path)
     {
         IntPtr intPtr = usd_exporter_revit_core_defineXform(stage_id, Encoding.UTF8.GetBytes(prim_path));
-        return System.Runtime.InteropServices.Marshal.PtrToStringAnsi(intPtr);
+        return usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 
     public static double getGeomLinearUnits(string name)

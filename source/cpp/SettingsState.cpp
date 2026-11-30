@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: read environment and settings paths as UTF-8 independent of locale
 //
 
 #include "SettingsState.h"
@@ -203,13 +204,16 @@ std::string getEnvironmentVariable(const char* name)
     }
 
 #if defined(_WIN32)
-    char* buffer = nullptr;
+    // Read the variable as UTF-16 and convert to UTF-8 so the result does not depend on the
+    // process locale or the system ANSI code page.
+    const std::wstring wideName = std::filesystem::path(name).wstring();
+    wchar_t* buffer = nullptr;
     size_t bufferLength = 0;
-    if (_dupenv_s(&buffer, &bufferLength, name) != 0 || buffer == nullptr)
+    if (_wdupenv_s(&buffer, &bufferLength, wideName.c_str()) != 0 || buffer == nullptr)
     {
         return {};
     }
-    std::string value(buffer);
+    std::string value = std::filesystem::path(buffer).u8string();
     std::free(buffer);
     return value;
 #else
@@ -628,10 +632,10 @@ bool loadSettingsState(SettingsState& state, bool preserveStartTimestamp)
 {
     StringMap values;
 
-    const std::filesystem::path sdkSettingsFile = std::filesystem::path(usd_exporter_revit_install_path()) / g_sdkSettingsRelativePath;
+    const std::filesystem::path sdkSettingsFile = std::filesystem::u8path(usd_exporter_revit_install_path()) / g_sdkSettingsRelativePath;
     parseTomlFile(sdkSettingsFile, values);
 
-    const std::filesystem::path clientSettingsFile = std::filesystem::path(usd_exporter_revit_install_path()) / g_clientSettingsRelativePath;
+    const std::filesystem::path clientSettingsFile = std::filesystem::u8path(usd_exporter_revit_install_path()) / g_clientSettingsRelativePath;
     if (std::filesystem::exists(clientSettingsFile))
     {
         parseTomlFile(clientSettingsFile, values);
@@ -691,7 +695,7 @@ bool loadSettingsState(SettingsState& state, bool preserveStartTimestamp)
             state.clientName.c_str(),
             kClientVersionSetting,
             state.clientVersion.c_str(),
-            clientSettingsFile.string().c_str()
+            clientSettingsFile.u8string().c_str()
         );
         return false;
     }
@@ -700,7 +704,7 @@ bool loadSettingsState(SettingsState& state, bool preserveStartTimestamp)
     state.logsFolder = buildScopedFolder(getOmniverseBasePath("logs"), state.appName, state.appVersion, state.clientName, state.clientVersion);
     state.cacheFolder = buildScopedFolder(getOmniverseBasePath("cache"), state.appName, state.appVersion, state.clientName, state.clientVersion);
 
-    const std::filesystem::path preferencesConfigPath = std::filesystem::path(state.dataFolder) / g_userConfigFileName;
+    const std::filesystem::path preferencesConfigPath = std::filesystem::u8path(state.dataFolder) / g_userConfigFileName;
     if (std::filesystem::exists(preferencesConfigPath))
     {
         parseJsonPreferencesFile(preferencesConfigPath, values);

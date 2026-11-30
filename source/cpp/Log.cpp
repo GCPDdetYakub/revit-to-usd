@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: open log file by UTF-8 path
 //
 #include "Log.h"
 
@@ -163,7 +164,7 @@ bool openLogFile(const std::string& logFilePath)
         return false;
     }
 
-    const std::filesystem::path filePath(logFilePath);
+    const std::filesystem::path filePath = std::filesystem::u8path(logFilePath);
     if (!createParentDirectories(filePath))
     {
         return false;

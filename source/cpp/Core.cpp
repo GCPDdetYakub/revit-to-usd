@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: do not switch the process-wide C/C++ locale to UTF-8; return install path as UTF-8
 //
 #include "Core.h"
 
@@ -97,10 +98,6 @@ extern "C"
 
     USD_EXPORTER_REVIT_API bool usd_exporter_revit_core_startup()
     {
-        static constexpr char localeName[] = "ja_JP.utf-8";
-        std::setlocale(LC_ALL, localeName);
-        std::locale::global(std::locale(localeName));
-
         if (g_initialized)
         {
             return true;
@@ -139,7 +136,7 @@ extern "C"
             const DWORD length = GetModuleFileNameW(module, modulePath, MAX_PATH);
             if (length > 0 && length < MAX_PATH)
             {
-                s_appPath = std::filesystem::path(modulePath).parent_path().string();
+                s_appPath = std::filesystem::path(modulePath).parent_path().u8string();
             }
         }
 #endif

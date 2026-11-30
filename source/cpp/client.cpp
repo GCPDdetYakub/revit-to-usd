@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: build local file paths from UTF-8 explicitly
 //
 
 #include "client.h"
@@ -69,7 +70,7 @@ std::filesystem::path getLocalPath(const std::string& uri)
         }
     }
 
-    return std::filesystem::path(path);
+    return std::filesystem::u8path(path);
 }
 
 bool isLocalUri(const std::string& uri)

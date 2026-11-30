@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: convert USDZ staging paths to/from UTF-8 explicitly
 //
 #include "StageAlgo.h"
 
@@ -264,16 +265,16 @@ private:
 std::filesystem::path createUniqueTempDirectory()
 {
     const std::string dir = ArchMakeTmpSubdir(ArchGetTmpDir(), "usd_exporter_revit_usdz_");
-    return dir.empty() ? std::filesystem::path{} : std::filesystem::path(dir);
+    return dir.empty() ? std::filesystem::path{} : std::filesystem::u8path(dir);
 }
 
 std::filesystem::path canonicalizePath(const std::string& originalPath)
 {
     std::error_code ec;
-    std::filesystem::path absPath = std::filesystem::weakly_canonical(originalPath, ec);
+    std::filesystem::path absPath = std::filesystem::weakly_canonical(std::filesystem::u8path(originalPath), ec);
     if (ec || absPath.empty())
     {
-        absPath = std::filesystem::absolute(originalPath, ec);
+        absPath = std::filesystem::absolute(std::filesystem::u8path(originalPath), ec);
     }
     return absPath.lexically_normal();
 }
@@ -293,7 +294,7 @@ std::filesystem::path mapPathUnderTempRoot(const std::filesystem::path& tempRoot
         return tempRoot / relative;
     }
 
-    const size_t hash = std::hash<std::string>{}(absPath.parent_path().generic_string());
+    const size_t hash = std::hash<std::string>{}(absPath.parent_path().generic_u8string());
     std::ostringstream bucket;
     bucket << std::hex << hash;
     return tempRoot / "ext" / bucket.str() / absPath.filename();
@@ -360,7 +361,7 @@ bool createUsdzPackage(const std::string& assetPath, const std::string& usdzFile
         std::error_code ec;
         std::filesystem::create_directories(copyPath.parent_path(), ec);
 
-        SdfLayerRefPtr copyLayer = SdfLayer::CreateNew(copyPath.generic_string());
+        SdfLayerRefPtr copyLayer = SdfLayer::CreateNew(copyPath.generic_u8string());
         if (!copyLayer)
         {
             USD_EXPORTER_REVIT_LOG_ERROR("Failed to stage a copy of \"%s\" for USDZ packaging", layer->GetIdentifier().c_str());
@@ -424,7 +425,7 @@ bool createUsdzPackage(const std::string& assetPath, const std::string& usdzFile
         }
 
         std::error_code ec;
-        if (!std::filesystem::is_regular_file(assetDependency, ec))
+        if (!std::filesystem::is_regular_file(std::filesystem::u8path(assetDependency), ec))
         {
             USD_EXPORTER_REVIT_LOG_WARN("Skipping USDZ dependency \"%s\": not a regular file (%s)", assetDependency.c_str(), ec.message().c_str());
             continue;
@@ -437,7 +438,7 @@ bool createUsdzPackage(const std::string& assetPath, const std::string& usdzFile
             USD_EXPORTER_REVIT_LOG_ERROR("Failed to stage dependency \"%s\" for USDZ packaging: %s", assetDependency.c_str(), ec.message().c_str());
             return false;
         }
-        std::filesystem::copy_file(assetDependency, copyPath, std::filesystem::copy_options::overwrite_existing, ec);
+        std::filesystem::copy_file(std::filesystem::u8path(assetDependency), copyPath, std::filesystem::copy_options::overwrite_existing, ec);
         if (ec)
         {
             USD_EXPORTER_REVIT_LOG_ERROR("Failed to stage dependency \"%s\" for USDZ packaging: %s", assetDependency.c_str(), ec.message().c_str());
@@ -451,7 +452,7 @@ bool createUsdzPackage(const std::string& assetPath, const std::string& usdzFile
         return false;
     }
 
-    if (!UsdUtilsCreateNewUsdzPackage(SdfAssetPath(stagedAssetPath.generic_string()), usdzFilePath))
+    if (!UsdUtilsCreateNewUsdzPackage(SdfAssetPath(stagedAssetPath.generic_u8string()), usdzFilePath))
     {
         USD_EXPORTER_REVIT_LOG_ERROR("Failed to create USDZ package \"%s\" from \"%s\". Verify that every referenced asset exists and can be resolved.", usdzFilePath.c_str(), assetPath.c_str());
         return false;

@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: read UTF-8 strings from native core with stringutil.convertUTF8String
 //
 
 using System;
@@ -27,7 +28,7 @@ public class classPrim
     public static string define(long stage_id, string parent_path, string name)
     {
         IntPtr intPtr = pxr_usd_defineClass(stage_id, Encoding.UTF8.GetBytes(parent_path), Encoding.UTF8.GetBytes(name));
-        return System.Runtime.InteropServices.Marshal.PtrToStringAnsi(intPtr);
+        return global::usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 }
 public class prim
