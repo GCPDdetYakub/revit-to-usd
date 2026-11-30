@@ -1,3 +1,4 @@
+<!-- Modified by GCPD, 2026: added System.Drawing.Common and System.Windows.Extensions 10.0.0 for .NET 10 builds -->
 # Third-Party Notices
 
 The usd-exporter-revit is built on, links
@@ -18,6 +19,8 @@ document is provided for attribution and license-compliance purposes.
 | [Newtonsoft.Json](https://github.com/JamesNK/Newtonsoft.Json) | 13.0.1 | MIT | Used by the C# plugin and export core for settings serialization. Revit 2025/2026 builds consume the NuGet package; Revit 2024 builds reference the copy bundled with the Autodesk Revit SDK. |
 | [System.Drawing.Common](https://github.com/dotnet/runtime) | 8.0.3 | MIT | Used by the C# export core (Revit 2025/2026 builds). |
 | [System.Windows.Extensions](https://github.com/dotnet/runtime) | 8.0.0 | MIT | Used by the C# export core (Revit 2025/2026 builds). |
+| [System.Drawing.Common](https://github.com/dotnet/runtime) | 10.0.0 | MIT | Used by the C# export core in .NET 10 builds (Revit 2025.5+, 2026.5+, 2027). Added by GCPD. |
+| [System.Windows.Extensions](https://github.com/dotnet/runtime) | 10.0.0 | MIT | Used by the C# export core in .NET 10 builds (Revit 2025.5+, 2026.5+, 2027). Added by GCPD. |
 
 ---
 
@@ -144,6 +147,8 @@ SOFTWARE.
 These packages are part of the .NET runtime and are distributed under the MIT
 license. The full license text is maintained by the .NET project at
 <https://github.com/dotnet/runtime/blob/main/LICENSE.TXT>.
+The same applies to System.Drawing.Common 10.0.0 and System.Windows.Extensions 10.0.0
+used in the .NET 10 builds (added by GCPD).
 
 ### doctest 2.4.5
 
