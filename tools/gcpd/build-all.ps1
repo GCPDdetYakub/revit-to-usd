@@ -16,16 +16,22 @@
 #   powershell -ExecutionPolicy Bypass -File tools\gcpd\build-all.ps1
 #   powershell -ExecutionPolicy Bypass -File tools\gcpd\build-all.ps1 -Variants Revit2024_net48,Revit2027_net10
 #   powershell -ExecutionPolicy Bypass -File tools\gcpd\build-all.ps1 -RevitApiRoot "D:\Revit API"
+#   powershell -ExecutionPolicy Bypass -File tools\gcpd\build-all.ps1 -Version 1.0.0-beta.3
 
 [CmdletBinding()]
 param(
     # Variant names to build (default: all). See $AllVariants below.
     [string[]]$Variants,
     # Root folder with Revit API references (<root>\<build>\RevitAPI.dll). Default comes from the projects.
-    [string]$RevitApiRoot
+    [string]$RevitApiRoot,
+    # Revit to USD release version, shown in the About dialog (SemVer, e.g. 1.0.0-beta.2).
+    [string]$Version = '1.0.0-beta.2'
 )
 
 $ErrorActionPreference = 'Stop'
+
+if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$') { throw "Version must look like 1.2.3 or 1.2.3-beta.4: $Version" }
+$NumericVersion = "$($Matches[1]).$($Matches[2]).$($Matches[3])"
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $LibDir   = Join-Path $RepoRoot '_build\windows-x86_64\release\lib'
@@ -49,6 +55,8 @@ $AllVariants = @(
 )
 
 if ($Variants) {
+    # With powershell -File, "a,b" arrives as one string; split it.
+    $Variants = @($Variants | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
     $unknown = $Variants | Where-Object { $n = $_; -not ($AllVariants | Where-Object { $_.Name -eq $n }) }
     if ($unknown) { throw "Unknown variant(s): $($unknown -join ', '). Known: $(($AllVariants | ForEach-Object { $_.Name }) -join ', ')" }
     $Selected = @($AllVariants | Where-Object { $Variants -contains $_.Name })
@@ -85,6 +93,21 @@ $Preserved = @(
 
 function Save-Preserved { $h = @{}; foreach ($f in $Preserved) { $h[$f] = [IO.File]::ReadAllBytes($f) }; return $h }
 function Restore-Preserved($h) { foreach ($f in $h.Keys) { [IO.File]::WriteAllBytes($f, $h[$f]) } }
+
+# NVIDIA update_version sets the plugin version from their CHANGELOG.md (2.0). For the C# build
+# only, write our release version into AssemblyInfo.cs; the files are restored afterwards.
+$AssemblyInfoFiles = $Preserved | Where-Object { $_ -like '*AssemblyInfo.cs' }
+function Set-ReleaseVersion {
+    foreach ($f in $AssemblyInfoFiles) {
+        $text = [IO.File]::ReadAllText($f)
+        $nl = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
+        $text = [regex]::Replace($text, '(?m)^\[assembly:\s*AssemblyVersion\("[^"]*"\)\]', "[assembly:AssemblyVersion(""$NumericVersion.*"")]")
+        $text = [regex]::Replace($text, '(?m)^\[assembly:\s*AssemblyFileVersion\("[^"]*"\)\]', "[assembly:AssemblyFileVersion(""$NumericVersion"")]")
+        $text = [regex]::Replace($text, '(?m)^\[assembly:\s*AssemblyInformationalVersion\("[^"]*"\)\]\r?\n?', '')
+        $text = $text.TrimEnd() + $nl + "[assembly:AssemblyInformationalVersion(""$Version"")]" + $nl
+        [IO.File]::WriteAllText($f, $text, (New-Object Text.UTF8Encoding $false))
+    }
+}
 
 # --- Helpers ---------------------------------------------------------------------------
 
@@ -123,9 +146,15 @@ function Build-Plugin($v) {
     Get-ChildItem -LiteralPath $LibDir -File | Where-Object {
         $_.Name -match '^UsdExporterRevit(Core)?(\d{4})\.' -and [int]$Matches[2] -eq $v.Year
     } | Remove-Item -Force
-    Write-Host "[$($v.Name)] plugin (dotnet build $($v.Solution).sln) ..."
-    & dotnet @dnArgs *> $log
-    $code = $LASTEXITCODE
+    Write-Host "[$($v.Name)] plugin $Version (dotnet build $($v.Solution).sln) ..."
+    $saved = Save-Preserved
+    try {
+        Set-ReleaseVersion
+        & dotnet @dnArgs *> $log
+        $code = $LASTEXITCODE
+    } finally {
+        Restore-Preserved $saved
+    }
     $dll = Join-Path $LibDir "UsdExporterRevit$($v.Year).dll"
     if ($code -ne 0) { return "plugin: dotnet build failed ($code), see $log" }
     if (-not (Test-Path $dll) -or (Get-Item $dll).LastWriteTime -lt $start) { return "plugin: UsdExporterRevit$($v.Year).dll was not built, see $log" }
@@ -192,6 +221,7 @@ foreach ($k in $results.Keys) {
     Write-Host ('{0,-26}  {1}' -f $k, $results[$k])
 }
 Write-Host ''
+Write-Host "Version: $Version"
 Write-Host "Output: $OutRoot"
 Write-Host "Logs:   $LogRoot"
 

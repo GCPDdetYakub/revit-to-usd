@@ -1,21 +1,49 @@
-<!-- Modified by GCPD, 2026: added fork notice, marked NVIDIA support and release links as referring to the original project, updated log path; Revit 2021 limitation; installation of build variants -->
+<!-- Modified by GCPD, 2026: added fork notice, marked NVIDIA support and release links as referring to the original project, updated log path; Revit 2021 limitation; installation of build variants; download section and warning about installing next to the NVIDIA plugin -->
 # Revit to USD (fork of NVIDIA usd-exporter-revit)
 
 **Revit to USD** is a fork of [NVIDIA usd-exporter-revit](https://github.com/NVIDIA-Omniverse/usd-exporter-revit), maintained by GCPD at [github.com/GCPDdetYakub/revit-to-usd](https://github.com/GCPDdetYakub/revit-to-usd). It is not an NVIDIA product and is not supported by NVIDIA.
 
+## Download
+
+Download the archive for your Revit version from [Releases](https://github.com/GCPDdetYakub/revit-to-usd/releases). Archive names are `RevitToUsd_<version>_<variant>.zip`:
+
+| Revit | Archive variant |
+| --- | --- |
+| 2021 | `Revit2021_net48` |
+| 2022 | `Revit2022_net48` |
+| 2023 | `Revit2023_net48` |
+| 2024 | `Revit2024_net48` |
+| 2025.0 - 2025.4 | `Revit2025.0-2025.4_net8` |
+| 2025.5 and later | `Revit2025.5-plus_net10` |
+| 2026.0 - 2026.4 | `Revit2026.0-2026.4_net8` |
+| 2026.5 and later | `Revit2026.5-plus_net10` |
+| 2027 | `Revit2027_net10` |
+
+To install:
+
+1. Close Revit.
+2. Unblock the downloaded archive before unpacking: right-click the `.zip` → **Properties** → check **Unblock** → **OK**, or in PowerShell: `Unblock-File .\RevitToUsd_*.zip`. Otherwise Windows marks the files as downloaded from the internet and Revit (especially 2021–2024) may refuse to load the add-in.
+3. Unpack the archive into `%AppData%\Autodesk\Revit\Addins\<year>\` so that `RevitToUsd.addin` and the `RevitToUsd` folder are directly inside it. Do not install into Program Files.
+
+Install **only one** archive per Revit year. For Revit 2025 and 2026, choose by the installed Revit update; after updating Revit from 2025.4 to 2025.5 (or 2026.4 to 2026.5), replace the net8 variant with the net10 one.
+
+**Do not install Revit to USD together with the original NVIDIA usd-exporter-revit in the same Revit version.** Both load native libraries with the same names (`usd_exporter_revit.dll`, OpenUSD, Python), so only one of them can work correctly in one Revit session. Remove the NVIDIA plugin for that Revit version first.
+
+The version is shown in the plugin's **About** dialog.
+
 Differences from the original:
 
 - Fixed handling of non-ASCII (e.g. Cyrillic) names and paths without switching the Revit process locale to UTF-8, which crashed Revit on Russian Windows when creating projects from templates with Cyrillic lookup tables.
-- Renamed user-facing parts so the fork does not clash with the original when both are installed: ribbon tab "Revit to USD", own add-in ID, settings and output under `Documents\RevitToUsd`, logs under `%USERPROFILE%\.revit_to_usd`.
+- Renamed user-facing parts so the fork does not overwrite the original's add-in file, settings or logs: ribbon tab "Revit to USD", own add-in ID, settings and output under `Documents\RevitToUsd`, logs under `%USERPROFILE%\.revit_to_usd`.
 - Builds are not signed by NVIDIA, so the Authenticode check of the original is disabled.
 
 Known limitations:
 
 - Revit 2021: rooms and spaces are exported without color fill scheme coloring, and the settings dialog shows no color fill schemes. The Revit 2021 API does not expose `ColorFillScheme`.
 
-## Installation
+## Building from source
 
-Build all variants with `tools\gcpd\build-all.ps1` (requires Visual Studio 2022 Build Tools with C++ v143 and CMake, .NET SDK 10, Revit API references in `C:\Tools\_refs\Revit API\<build>` or `-RevitApiRoot`). Results go to `_build\gcpd-plugins\<variant>\`.
+Build all variants with `tools\gcpd\build-all.ps1` (requires Visual Studio 2022 Build Tools with C++ v143 and CMake, .NET SDK 10, Revit API references in `C:\Tools\_refs\Revit API\<build>` or `-RevitApiRoot`). The release version is set with `-Version` (default in the script) and shown in the About dialog. Results go to `_build\gcpd-plugins\<variant>\`.
 
 | Variant folder | Revit | .NET |
 | --- | --- | --- |

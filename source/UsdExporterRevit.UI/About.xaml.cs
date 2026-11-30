@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: renamed to Revit to USD, GCPD copyright line
+// Modified by GCPD, 2026: renamed to Revit to USD, GCPD copyright line; show release version (AssemblyInformationalVersion) set by build-all.ps1
 //
 using UsdExporterRevitCore;
 using System;
@@ -49,6 +49,11 @@ public partial class About : Window
         Version version = a.GetName().Version;
         text_title.Text = "Revit to USD";
         text_build_version.Text = $"Build: {version.Major}.{version.Minor}.{version.Build}";
+        var informational = GetCustomAttribute<AssemblyInformationalVersionAttribute>();
+        if (informational != null && !string.IsNullOrEmpty(informational.InformationalVersion))
+        {
+            text_build_version.Text = $"Version: {informational.InformationalVersion}";
+        }
 
         var attr = GetCustomAttribute<AssemblyCopyrightAttribute>();
         if (attr != null)
