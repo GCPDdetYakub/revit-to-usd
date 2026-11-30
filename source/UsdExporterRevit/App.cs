@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: rename to Revit to USD (ribbon, settings and log folders)
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
@@ -80,13 +81,13 @@ public class App : IExternalApplication
         usd.exporter.revit.core.startupLog();
 
 #if REV2026
-        usd.exporter.revit.log.info("usd-exporter-revit 2026");
+        usd.exporter.revit.log.info("Revit to USD 2026");
 #endif
 #if REV2025
-        usd.exporter.revit.log.info("usd-exporter-revit 2025");
+        usd.exporter.revit.log.info("Revit to USD 2025");
 #endif
 #if REV2024
-        usd.exporter.revit.log.info("usd-exporter-revit 2024");
+        usd.exporter.revit.log.info("Revit to USD 2024");
 #endif
         setupRibbon(uiapp);
 
@@ -127,7 +128,7 @@ public class App : IExternalApplication
 
     private static void cleanup()
     {
-        string logs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".usd_exporter_revit", "logs");
+        string logs = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".revit_to_usd", "logs");
         try
         {
             DirectoryInfo dir = new DirectoryInfo(logs);
@@ -172,9 +173,9 @@ public class App : IExternalApplication
         FileInfo assembly = new FileInfo(System.Reflection.Assembly.GetExecutingAssembly().Location);
         string resources = Path.Combine(assembly.Directory.FullName, "img");
 
-        app.CreateRibbonTab("Omniverse");
-        RibbonPanel panel = app.CreateRibbonPanel("Omniverse", "Export");
-        PushButtonData data = new PushButtonData("usd_exporter_revit_export", "Export View", Assembly.GetExecutingAssembly().Location, "UsdExporterRevit.ExportCommand");
+        app.CreateRibbonTab("Revit to USD");
+        RibbonPanel panel = app.CreateRibbonPanel("Revit to USD", "Export");
+        PushButtonData data = new PushButtonData("usd_exporter_revit_export", "USD Export", Assembly.GetExecutingAssembly().Location, "UsdExporterRevit.ExportCommand");
         PushButton publish = panel.AddItem(data) as PushButton;
         publish.ToolTip = "Publish a view or multiple views to Usd";
         BitmapImage pubimg = new BitmapImage(new Uri(Path.Combine(resources, "publish.png")));
@@ -186,7 +187,7 @@ public class App : IExternalApplication
         BitmapImage batchimg = new BitmapImage(new Uri(Path.Combine(resources, "publish_batch.png")));
         batch.LargeImage = batchimg;
 
-        RibbonPanel settingsPanel = app.CreateRibbonPanel("Omniverse", "Info");
+        RibbonPanel settingsPanel = app.CreateRibbonPanel("Revit to USD", "Info");
         PushButtonData settingsData = new PushButtonData("usd_exporter_revit_settings", "Settings", Assembly.GetExecutingAssembly().Location, "UsdExporterRevit.SettingsCommand");
         PushButton settings = settingsPanel.AddItem(settingsData) as PushButton;
         settings.ToolTip = "Settings for Publish and Batch Publish to Usd";
@@ -195,7 +196,7 @@ public class App : IExternalApplication
 
         PushButtonData aboutData = new PushButtonData("usd_exporter_revit_about", "About", Assembly.GetExecutingAssembly().Location, "UsdExporterRevit.AboutCommand");
         PushButton about = settingsPanel.AddItem(aboutData) as PushButton;
-        about.ToolTip = "Information about the usd-exporter-revit";
+        about.ToolTip = "Information about Revit to USD";
         BitmapImage aboutimg = new BitmapImage(new Uri(Path.Combine(resources, "about.png")));
         about.LargeImage = aboutimg;
     }
@@ -258,8 +259,8 @@ public class App : IExternalApplication
             string cleanOldTitle = RemoveBadWindowsFilePathChars(oldTitle);
             string cleanNewTitle = RemoveBadWindowsFilePathChars(newTitle);
 
-            string oldPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), $@"Omniverse/UsdExporterRevit/{cleanOldTitle}");
-            string newPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), $@"Omniverse/UsdExporterRevit/{cleanNewTitle}");
+            string oldPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), $@"RevitToUsd/{cleanOldTitle}");
+            string newPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), $@"RevitToUsd/{cleanNewTitle}");
 
             string oldSettingFile = Path.Combine(oldPath, "settings.json");
             string newSettingFile = Path.Combine(newPath, "settings.json");

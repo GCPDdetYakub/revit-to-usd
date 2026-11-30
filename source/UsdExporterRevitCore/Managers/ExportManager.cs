@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Mechanical;
@@ -75,7 +76,7 @@ internal static class ExportManager
         if (settings.File.Extension.Equals(".usdz", StringComparison.OrdinalIgnoreCase))
         {
             usdzOutputPath = Path.Combine(settings.File.OutputFolder, settings.File.FileName + ".usdz");
-            usdzStagingFolder = Path.Combine(Path.GetTempPath(), "usd-exporter-revit", "usdz_" + Guid.NewGuid().ToString("N"));
+            usdzStagingFolder = Path.Combine(Path.GetTempPath(), "revit-to-usd", "usdz_" + Guid.NewGuid().ToString("N"));
             OutputFolder = usdzStagingFolder;
             OutputExtension = ".usdc";
         }
@@ -110,7 +111,7 @@ internal static class ExportManager
         // Keep exporter cleanup inside an exporter-owned directory. The previous path
         // targeted the shared Omniverse temp root and recursively deleted unrelated
         // application caches on every export.
-        OvTempFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"ov\temp\usd-exporter-revit");
+        OvTempFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"ov\temp\revit-to-usd");
         if (!Directory.Exists(OvTempFolder))
         {
             Directory.CreateDirectory(OvTempFolder);

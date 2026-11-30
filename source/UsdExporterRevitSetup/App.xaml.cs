@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: add-in manifest renamed to Revit to USD (GCPD), RevitToUsd.addin
 //
 using System;
 using System.Collections.Generic;
@@ -70,9 +71,7 @@ public partial class App : Application
         bool removedAny = false;
         foreach (FileInfo file in dir.GetFiles("*.addin"))
         {
-            if (!(file.Name.StartsWith("UsdExporterRevit")
-                || file.Name.StartsWith("RevitUsdExport")
-                || file.Name.StartsWith("RevitOmni")))
+            if (!file.Name.StartsWith("RevitToUsd"))
             {
                 continue;
             }
@@ -95,7 +94,7 @@ public partial class App : Application
         if (!removedAny)
         {
             result.Result = "Uninstalled";
-            result.Message = "No matching UsdExporterRevit/RevitUsdExport/RevitOmni .addin to remove";
+            result.Message = "No matching RevitToUsd .addin to remove";
         }
 
         return result;
@@ -107,7 +106,7 @@ public partial class App : Application
         ovRevitPackage = getPackageLocation();
         if (!string.IsNullOrEmpty(ovRevitPackage))
         {
-            string addinPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), $@"Autodesk\Revit\Addins\{version}\UsdExporterRevit.addin");
+            string addinPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), $@"Autodesk\Revit\Addins\{version}\RevitToUsd.addin");
             string addinResult = writeAddin(version, addinPath);
             if (addinResult == "success")
             {
@@ -138,17 +137,17 @@ public partial class App : Application
             addin.Add(new XAttribute("Type", "Application"));
 
             XElement name = new XElement("Name");
-            name.Value = "USD Exporter for Revit";
+            name.Value = "Revit to USD";
             XElement assembly = new XElement("Assembly");
             assembly.Value = Path.Combine(ovRevitPackage, $@"lib\UsdExporterRevit{version}.dll");
             XElement addinId = new XElement("AddInId");
-            addinId.Value = "804b1052-f742-4951-8576-c261d19a3108";
+            addinId.Value = "7d3c2a91-5f4e-4b8a-9c61-2e8f0a4b6d13";
             XElement fullClassName = new XElement("FullClassName");
             fullClassName.Value = "UsdExporterRevit.App";
             XElement vendorId = new XElement("VendorId");
-            vendorId.Value = "NVIDIA Corporation";
+            vendorId.Value = "GCPD";
             XElement vendorDescription = new XElement("VendorDescription");
-            vendorDescription.Value = "NVIDIA Corporation";
+            vendorDescription.Value = "Revit to USD — based on NVIDIA usd-exporter-revit (Apache-2.0)";
 
             addin.Add(name);
             addin.Add(assembly);

@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: renamed to Revit to USD, GCPD copyright line
 //
 using UsdExporterRevitCore;
 using System;
@@ -46,13 +47,13 @@ public partial class About : Window
         T GetCustomAttribute<T>() where T : Attribute => (T)Attribute.GetCustomAttribute(a, typeof(T));
 
         Version version = a.GetName().Version;
-        text_title.Text = "USD Exporter for Revit";
+        text_title.Text = "Revit to USD";
         text_build_version.Text = $"Build: {version.Major}.{version.Minor}.{version.Build}";
 
         var attr = GetCustomAttribute<AssemblyCopyrightAttribute>();
         if (attr != null)
         {
-            text_copyright.Text = $"{attr.Copyright}";
+            text_copyright.Text = attr.Copyright.Contains("GCPD") ? attr.Copyright : $"{attr.Copyright}; Modifications © 2026 GCPD";
         }
     }
 

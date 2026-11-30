@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: rename event handler to Revit to USD
 //
 using System;
 using System.Collections.Generic;
@@ -16,7 +17,7 @@ namespace UsdExporterRevit
 {
 public class EventHandler : IExternalEventHandler
 {
-    private string handlerName = "Omniverse Event Handler";
+    private string handlerName = "Revit to USD Event Handler";
     public ExportRequest Request = new ExportRequest();
     public void Execute(UIApplication app)
     {

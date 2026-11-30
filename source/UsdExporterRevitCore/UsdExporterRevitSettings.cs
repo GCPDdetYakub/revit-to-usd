@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: default output folder Documents\RevitToUsd
 //
 using System;
 using System.Collections.Generic;
@@ -1211,7 +1212,7 @@ public class SingleFileExport
     [Newtonsoft.Json.JsonConstructor]
     public SingleFileExport()
     {
-        OutputFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), @"Omniverse\UsdExporterRevit").Replace('\\', '/');
+        OutputFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), @"RevitToUsd").Replace('\\', '/');
     }
 
     // Check if it is a usd file extension.
@@ -1444,7 +1445,7 @@ public class BatchExport
     public BatchExport()
     {
         ViewToFind = "3D";
-        OutputFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), @"Omniverse\UsdExporterRevit\Batch").Replace('\\', '/');
+        OutputFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), @"RevitToUsd\Batch").Replace('\\', '/');
 #if REV2026
         InputFolder = "C:/Program Files/Autodesk/Revit 2026/Samples";
 #endif

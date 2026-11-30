@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: company GCPD, add GCPD copyright
 //
 using System.Reflection;
 using System.Resources;
@@ -13,9 +14,9 @@ using System.Windows;
 [assembly:AssemblyTitle("UsdExporterRevitSetup")]
 [assembly:AssemblyDescription("")]
 [assembly:AssemblyConfiguration("")]
-[assembly:AssemblyCompany("NVIDIA")]
+[assembly:AssemblyCompany("GCPD")]
 [assembly:AssemblyProduct("UsdExporterRevitSetup")]
-[assembly:AssemblyCopyright("Copyright © NVIDIA CORPORATION & AFFILIATES 2023-2026")]
+[assembly:AssemblyCopyright("Copyright © NVIDIA CORPORATION & AFFILIATES 2023-2026; Modifications © 2026 GCPD")]
 [assembly:AssemblyTrademark("")]
 [assembly:AssemblyCulture("")]
 

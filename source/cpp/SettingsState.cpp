@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: read environment and settings paths as UTF-8 independent of locale
+// Modified by GCPD, 2026: read environment and settings paths as UTF-8 independent of locale; data/logs/cache under .revit_to_usd
 //
 
 #include "SettingsState.h"
@@ -240,7 +240,7 @@ std::string getOmniverseBasePath(const char* leaf)
     {
         return {};
     }
-    return userProfile + "/.usd_exporter_revit/" + leaf;
+    return userProfile + "/.revit_to_usd/" + leaf;
 }
 
 bool getTimestampString(std::string& outTimeString)

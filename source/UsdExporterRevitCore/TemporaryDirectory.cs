@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: rename temporary folder to revit_to_usd_<guid>
 //
 using System;
 using System.IO;
@@ -12,7 +13,7 @@ public class TemporaryDirectory : System.IDisposable
 
     public TemporaryDirectory()
     {
-        TempDirectoryPath = Path.Combine(Path.GetTempPath(), $"omniverse_usd_exporter_revit_{Guid.NewGuid()}");
+        TempDirectoryPath = Path.Combine(Path.GetTempPath(), $"revit_to_usd_{Guid.NewGuid()}");
         Directory.CreateDirectory(TempDirectoryPath);
     }
 

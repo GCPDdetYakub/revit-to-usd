@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: signature check disabled (GCPD builds are not NVIDIA-signed), dialog title Revit to USD
 //
 using System;
 using System.IO;
@@ -36,8 +37,16 @@ internal static class CodeIntegrity
     private const uint WtdCacheOnlyUrlRetrieval = 0x1000;
     private const uint WtdDisableMd2Md4 = 0x2000;
 
+    // TODO: own code signing. GCPD builds are not signed by NVIDIA, so the check below is disabled.
+    private static readonly bool SignatureCheckEnabled = false;
+
     public static bool VerifyBeforeNativeStartup()
     {
+        if (!SignatureCheckEnabled)
+        {
+            return true;
+        }
+
         string skip = Environment.GetEnvironmentVariable("USD_EXPORTER_REVIT_SKIP_CODE_INTEGRITY");
         if (!string.IsNullOrWhiteSpace(skip) && (skip.Trim() == "1" || skip.Trim().Equals("true", StringComparison.OrdinalIgnoreCase)))
         {
@@ -61,7 +70,7 @@ internal static class CodeIntegrity
             string error = VerifySignedFile(path);
             if (error != null)
             {
-                TaskDialog.Show("usd-exporter-revit", "Plugin binaries failed Authenticode verification.\n\n" + error + "\n\nReinstall under Program Files, or set USD_EXPORTER_REVIT_SKIP_CODE_INTEGRITY=1 for local testing.");
+                TaskDialog.Show("Revit to USD", "Plugin binaries failed Authenticode verification.\n\n" + error + "\n\nReinstall under Program Files, or set USD_EXPORTER_REVIT_SKIP_CODE_INTEGRITY=1 for local testing.");
                 return false;
             }
         }

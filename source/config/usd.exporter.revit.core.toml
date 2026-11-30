@@ -1,6 +1,7 @@
+# Modified by GCPD, 2026: logs folder .revit_to_usd
 [log]
 # Log file path using token substitution
-# ${logs} = %USERPROFILE%/.usd_exporter_revit/logs/Revit-{version}/UsdExporterRevit-{version}
+# ${logs} = %USERPROFILE%/.revit_to_usd/logs/Revit-{version}/UsdExporterRevit-{version}
 # ${usd_exporter_revit_core_start_time} = timestamp when the plugin started (YYYYMMDD_HHMMSS)
 file = "${logs}/${usd_exporter_revit_core_start_time}.log"
 

@@ -1,3 +1,20 @@
+<!-- Modified by GCPD, 2026: added fork notice, marked NVIDIA support and release links as referring to the original project, updated log path -->
+# Revit to USD (fork of NVIDIA usd-exporter-revit)
+
+**Revit to USD** is a fork of [NVIDIA usd-exporter-revit](https://github.com/NVIDIA-Omniverse/usd-exporter-revit), maintained by GCPD at [github.com/GCPDdetYakub/revit-to-usd](https://github.com/GCPDdetYakub/revit-to-usd). It is not an NVIDIA product and is not supported by NVIDIA.
+
+Differences from the original:
+
+- Fixed handling of non-ASCII (e.g. Cyrillic) names and paths without switching the Revit process locale to UTF-8, which crashed Revit on Russian Windows when creating projects from templates with Cyrillic lookup tables.
+- Renamed user-facing parts so the fork does not clash with the original when both are installed: ribbon tab "Revit to USD", own add-in ID, settings and output under `Documents\RevitToUsd`, logs under `%USERPROFILE%\.revit_to_usd`.
+- Builds are not signed by NVIDIA, so the Authenticode check of the original is disabled.
+
+Internal names (namespaces, assemblies, DLLs, native functions) are kept as in the original to simplify merging upstream updates.
+
+License: Apache-2.0, see [LICENSE.md](LICENSE.md) and [Third_Party_Notices.md](Third_Party_Notices.md). Original work copyright NVIDIA CORPORATION & AFFILIATES; modifications copyright 2026 GCPD.
+
+The rest of this document is the original NVIDIA README. Statements about NVIDIA maintenance, releases and support refer to the original project.
+
 # usd-exporter-revit
 
 Export Autodesk Revit models to OpenUSD for use in NVIDIA Omniverse and other applications in the OpenUSD ecosystem.
@@ -116,7 +133,7 @@ USDZ packages are read-only packages. Export to `.usd`, `.usda`, or `.usdc` when
 Plugin logs are stored in:
 
 ```text
-%USERPROFILE%\.usd_exporter_revit\logs\Revit-<revit version>\UsdExporterRevit-<plugin version>\<YYYYMMDD_HHMMSS>.log
+%USERPROFILE%\.revit_to_usd\logs\Revit-<revit version>\UsdExporterRevit-<plugin version>\<YYYYMMDD_HHMMSS>.log
 ```
 
 Logs may include full filesystem paths, document titles, and element names. Restrict access to this directory and share logs carefully.
@@ -127,7 +144,7 @@ Logs may include full filesystem paths, document titles, and element names. Rest
 ## Releases & Roadmap
 
 - Release history: [CHANGELOG.md](CHANGELOG.md)
-- Published downloads: [NVIDIA NGC Catalog](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/omniverse/resources/omni_usd_exporter_revit)
+- Published downloads of the original NVIDIA plugin: [NVIDIA NGC Catalog](https://catalog.ngc.nvidia.com/orgs/nvidia/teams/omniverse/resources/omni_usd_exporter_revit)
 
 # Contribution Guidelines
 
@@ -162,7 +179,7 @@ Close Revit before rebuilding so plugin DLLs are not locked. Open `source/soluti
 
 ## Governance & Maintainers
 
-Project is maintained by NVIDIA. Repository owners review contributions and manage releases, issue triage, and project direction.
+The original project is maintained by NVIDIA. This fork is maintained by GCPD and is not supported by NVIDIA. Repository owners review contributions and manage releases, issue triage, and project direction.
 
 ## Security
 
@@ -171,14 +188,14 @@ Project is maintained by NVIDIA. Repository owners review contributions and mana
 
 ## Support
 
-- Level: Maintained.
-- Product documentation: [Revit documentation](https://docs.omniverse.nvidia.com/connect/latest/revit.html)
+- Original project support level: Maintained (NVIDIA). For this fork, use the [Revit to USD issue tracker](https://github.com/GCPDdetYakub/revit-to-usd/issues).
+- Original product documentation: [Revit documentation](https://docs.omniverse.nvidia.com/connect/latest/revit.html)
 - Report reproducible defects and feature requests through repository issue tracker.
 - Include plugin version, Revit version, reproduction steps, and relevant logs.
 
 # Community
 
-Join NVIDIA Omniverse developer community through [NVIDIA Developer Forums](https://forums.developer.nvidia.com/c/omniverse/300).
+For the original project, join NVIDIA Omniverse developer community through [NVIDIA Developer Forums](https://forums.developer.nvidia.com/c/omniverse/300).
 
 # References
 

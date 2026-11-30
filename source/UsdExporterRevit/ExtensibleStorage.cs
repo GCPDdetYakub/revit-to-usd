@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: rename settings folder and transactions to Revit to USD
 //
 using System;
 using System.Collections.Generic;
@@ -32,7 +33,7 @@ public static class Storage
         else
         {
             string cleanTitle = App.RemoveBadWindowsFilePathChars(doc.Title);
-            string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), $@"Omniverse/UsdExporterRevit/{cleanTitle}");
+            string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), $@"RevitToUsd/{cleanTitle}");
             if (Directory.Exists(path))
             {
                 string settingFile = Path.Combine(path, "settings.json");
@@ -53,7 +54,7 @@ public static class Storage
         {
             using (Transaction t = new Transaction(doc))
             {
-                if (t.Start("Save Omniverse Advanced Settings") == TransactionStatus.Started)
+                if (t.Start("Save Revit to USD Settings") == TransactionStatus.Started)
                 {
                     DataStorage storage = getSettingsDataStorage(doc, true);
                     saveSettings(doc.Title, storage, settings, isOn);
@@ -78,7 +79,7 @@ public static class Storage
 
         using (Transaction t = new Transaction(doc))
         {
-            if (t.Start("Save Omniverse Advanced Settings") == TransactionStatus.Started)
+            if (t.Start("Save Revit to USD Settings") == TransactionStatus.Started)
             {
                 DataStorage storage = getSettingsDataStorage(doc, true);
                 if (storage != null)
@@ -226,7 +227,7 @@ public static class Storage
         else
         {
             string cleanTitle = App.RemoveBadWindowsFilePathChars(docTitle);
-            string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), $@"Omniverse/UsdExporterRevit/{cleanTitle}");
+            string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), $@"RevitToUsd/{cleanTitle}");
             if (!Directory.Exists(path))
             {
                 Directory.CreateDirectory(path);
