@@ -1,0 +1,25 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UsdExporterRevitCore2022", "..\UsdExporterRevitCore\UsdExporterRevitCore2022.csproj", "{B76B784A-FEA8-4B9F-82DC-16E43B68BEA3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UsdExporterRevit2022", "..\UsdExporterRevit\UsdExporterRevit2022.csproj", "{BFEC76FC-A1B3-4ACB-80EC-570B79AE4701}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{B76B784A-FEA8-4B9F-82DC-16E43B68BEA3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B76B784A-FEA8-4B9F-82DC-16E43B68BEA3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B76B784A-FEA8-4B9F-82DC-16E43B68BEA3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B76B784A-FEA8-4B9F-82DC-16E43B68BEA3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{BFEC76FC-A1B3-4ACB-80EC-570B79AE4701}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{BFEC76FC-A1B3-4ACB-80EC-570B79AE4701}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{BFEC76FC-A1B3-4ACB-80EC-570B79AE4701}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{BFEC76FC-A1B3-4ACB-80EC-570B79AE4701}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

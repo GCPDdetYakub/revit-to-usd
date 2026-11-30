@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: rename event handler to Revit to USD
+// Modified by GCPD, 2026: rename event handler to Revit to USD; OpenOptions.IgnoreExtensibleStorageSchemaConflict is not available in Revit 2021
 //
 using System;
 using System.Collections.Generic;
@@ -44,7 +44,9 @@ public class EventHandler : IExternalEventHandler
                         OpenOptions openOptions = new OpenOptions();
                         openOptions.Audit = false;
                         openOptions.AllowOpeningLocalByWrongUser = true;
+#if !REV2021
                         openOptions.IgnoreExtensibleStorageSchemaConflict = true;
+#endif
 
                         App.SetTestHarnessFileToClose(app.ActiveUIDocument.Document);
                         App.SetTestHarnessOpeningModel(true);

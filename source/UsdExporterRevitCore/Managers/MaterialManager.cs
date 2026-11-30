@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: no color fill schemes in Revit 2021 (ColorFillScheme is not public in its API)
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Visual;
@@ -164,6 +165,7 @@ internal static class MaterialManager
         }
     }
 
+#if !REV2021
     public static Dictionary<string, Material> ProcessColorScheme(Prim parent, ColorFillScheme scheme, string prefix)
     {
         Dictionary<string, Material> materials = new Dictionary<string, Material>();
@@ -190,6 +192,7 @@ internal static class MaterialManager
         }
         return materials;
     }
+#endif
 
     public static Dictionary<string, Material> CopySpatialElementMaterials(long fromStageId, long toStageId)
     {

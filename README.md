@@ -1,4 +1,4 @@
-<!-- Modified by GCPD, 2026: added fork notice, marked NVIDIA support and release links as referring to the original project, updated log path -->
+<!-- Modified by GCPD, 2026: added fork notice, marked NVIDIA support and release links as referring to the original project, updated log path; Revit 2021 limitation -->
 # Revit to USD (fork of NVIDIA usd-exporter-revit)
 
 **Revit to USD** is a fork of [NVIDIA usd-exporter-revit](https://github.com/NVIDIA-Omniverse/usd-exporter-revit), maintained by GCPD at [github.com/GCPDdetYakub/revit-to-usd](https://github.com/GCPDdetYakub/revit-to-usd). It is not an NVIDIA product and is not supported by NVIDIA.
@@ -8,6 +8,10 @@ Differences from the original:
 - Fixed handling of non-ASCII (e.g. Cyrillic) names and paths without switching the Revit process locale to UTF-8, which crashed Revit on Russian Windows when creating projects from templates with Cyrillic lookup tables.
 - Renamed user-facing parts so the fork does not clash with the original when both are installed: ribbon tab "Revit to USD", own add-in ID, settings and output under `Documents\RevitToUsd`, logs under `%USERPROFILE%\.revit_to_usd`.
 - Builds are not signed by NVIDIA, so the Authenticode check of the original is disabled.
+
+Known limitations:
+
+- Revit 2021: rooms and spaces are exported without color fill scheme coloring, and the settings dialog shows no color fill schemes. The Revit 2021 API does not expose `ColorFillScheme`.
 
 Internal names (namespaces, assemblies, DLLs, native functions) are kept as in the original to simplify merging upstream updates.
 

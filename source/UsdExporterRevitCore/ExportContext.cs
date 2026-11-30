@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Lighting;
@@ -365,7 +366,11 @@ internal class ExportContext : IExportContext, IDisposable
         Transform multi = _transforms.Last().Multiply(t);
         _transforms.Add(multi);
 
+#if REV2022 || REV2021
+        ElementId symbolId = node.GetSymbolId();
+#else
         ElementId symbolId = node.GetSymbolGeometryId().SymbolId;
+#endif
         _ec.Last().AddPart(new Part(_doc.GetElement(symbolId), t));
 
         ElementId typeId = _element.GetTypeId();

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd
+// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd; ElementId.Value is not available before Revit 2024
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Mechanical;
@@ -875,7 +875,11 @@ internal static class ExportManager
 
     public static long GetValue(this ElementId id)
     {
+#if REV2023 || REV2022 || REV2021
+        return id.IntegerValue;
+#else
         return id.Value;
+#endif
     }
 
     public static List<XYZ> GetMinMax(this BoundingBoxXYZ bbox, Transform t = null)

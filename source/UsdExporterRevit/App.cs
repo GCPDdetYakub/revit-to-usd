@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: rename to Revit to USD (ribbon, settings and log folders)
+// Modified by GCPD, 2026: rename to Revit to USD (ribbon, settings and log folders); Revit 2021-2023 support
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
@@ -41,6 +41,21 @@ public class App : IExternalApplication
     private const string payloadPipeName = "UsdExporterRevitTestHarness_Payload2024";
     private const string modelPipeName = "UsdExporterRevitTestHarness_OpenModel2024";
     private const string messagePipeName = "UsdExporterRevitTestHarness_Message2024";
+#endif
+#if REV2023
+    private const string payloadPipeName = "UsdExporterRevitTestHarness_Payload2023";
+    private const string modelPipeName = "UsdExporterRevitTestHarness_OpenModel2023";
+    private const string messagePipeName = "UsdExporterRevitTestHarness_Message2023";
+#endif
+#if REV2022
+    private const string payloadPipeName = "UsdExporterRevitTestHarness_Payload2022";
+    private const string modelPipeName = "UsdExporterRevitTestHarness_OpenModel2022";
+    private const string messagePipeName = "UsdExporterRevitTestHarness_Message2022";
+#endif
+#if REV2021
+    private const string payloadPipeName = "UsdExporterRevitTestHarness_Payload2021";
+    private const string modelPipeName = "UsdExporterRevitTestHarness_OpenModel2021";
+    private const string messagePipeName = "UsdExporterRevitTestHarness_Message2021";
 #endif
     private static ClientPipe payloadPipe;
     private static ClientPipe modelPipe;
@@ -88,6 +103,15 @@ public class App : IExternalApplication
 #endif
 #if REV2024
         usd.exporter.revit.log.info("Revit to USD 2024");
+#endif
+#if REV2023
+        usd.exporter.revit.log.info("Revit to USD 2023");
+#endif
+#if REV2022
+        usd.exporter.revit.log.info("Revit to USD 2022");
+#endif
+#if REV2021
+        usd.exporter.revit.log.info("Revit to USD 2021");
 #endif
         setupRibbon(uiapp);
 

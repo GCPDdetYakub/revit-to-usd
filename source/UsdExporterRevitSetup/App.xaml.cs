@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: add-in manifest renamed to Revit to USD (GCPD), RevitToUsd.addin
+// Modified by GCPD, 2026: add-in manifest renamed to Revit to USD (GCPD), RevitToUsd.addin; Revit 2021-2023 years
 //
 using System;
 using System.Collections.Generic;
@@ -21,6 +21,12 @@ public partial class App : Application
     private int version = 2025;
 #elif REVIT2026
     private int version = 2026;
+#elif REVIT2021
+    private int version = 2021;
+#elif REVIT2022
+    private int version = 2022;
+#elif REVIT2023
+    private int version = 2023;
 #endif
 
     private string ovRevitPackage = "";

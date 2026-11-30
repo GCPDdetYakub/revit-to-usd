@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: default output folder Documents\RevitToUsd
+// Modified by GCPD, 2026: default output folder Documents\RevitToUsd; Revit 2021-2023 support
 //
 using System;
 using System.Collections.Generic;
@@ -12,7 +12,7 @@ using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using System.Drawing;
 
-#if REV2026 || REV2025 || REV2024
+#if REV2026 || REV2025 || REV2024 || REV2023 || REV2022 || REV2021
 using Autodesk.Revit.DB;
 
 namespace UsdExporterRevitCore
@@ -90,7 +90,7 @@ public class UsdExporterRevitSettings
         if (string.IsNullOrEmpty(filePath))
             return false;
 
-#if REV2026 || REV2025 || REV2024
+#if REV2026 || REV2025 || REV2024 || REV2023 || REV2022 || REV2021
         string settingsString = JsonConvert.SerializeObject(this, Formatting.Indented);
         if (!usd.exporter.revit.file.client.isLocalUri(filePath))
         {
@@ -1107,7 +1107,7 @@ public class UsdExporterRevitSettings
         }
         return false;
     }
-#if REV2026 || REV2025 || REV2024
+#if REV2026 || REV2025 || REV2024 || REV2023 || REV2022 || REV2021
     public bool IsBatchOutputFolderValid()
     {
         string value = Batch.OutputFolder;
@@ -1347,7 +1347,7 @@ public class MaterialMappings
     public MaterialMappings()
     {
     }
-#if REV2026 || REV2025 || REV2024
+#if REV2026 || REV2025 || REV2024 || REV2023 || REV2022 || REV2021
     public void AddMaterialMapping(Autodesk.Revit.DB.Material material, string mdlPath, string mdlModule)
     {
         if (material != null)
@@ -1370,7 +1370,7 @@ public class UserMaterialMapping
     public UserMaterialMapping()
     {
     }
-#if REV2026 || REV2025 || REV2024
+#if REV2026 || REV2025 || REV2024 || REV2023 || REV2022 || REV2021
     public UserMaterialMapping(Autodesk.Revit.DB.Material material, string mdlPath, string mdlModule) // NOSONAR
     {
         if (material != null)
@@ -1395,7 +1395,7 @@ public class FamilyTypeMappings
     {
     }
 
-#if REV2026 || REV2025 || REV2024
+#if REV2026 || REV2025 || REV2024 || REV2023 || REV2022 || REV2021
     public void AddFamilyTypeMapping(ElementType familyType, string assetPath)
     {
         if (familyType != null)
@@ -1418,7 +1418,7 @@ public class UserFamilyTypeMapping
     public UserFamilyTypeMapping()
     {
     }
-#if REV2026 || REV2025 || REV2024
+#if REV2026 || REV2025 || REV2024 || REV2023 || REV2022 || REV2021
     // is FamilySymbol the right type?
     public UserFamilyTypeMapping(ElementType familyType, string assetPath) // NOSONAR
     {
@@ -1454,6 +1454,15 @@ public class BatchExport
 #endif
 #if REV2024
         InputFolder = "C:/Program Files/Autodesk/Revit 2024/Samples";
+#endif
+#if REV2023
+        InputFolder = "C:/Program Files/Autodesk/Revit 2023/Samples";
+#endif
+#if REV2022
+        InputFolder = "C:/Program Files/Autodesk/Revit 2022/Samples";
+#endif
+#if REV2021
+        InputFolder = "C:/Program Files/Autodesk/Revit 2021/Samples";
 #endif
     }
 }

@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: Revit 2021-2023 support; OpenOptions.IgnoreExtensibleStorageSchemaConflict is not available in Revit 2021
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
@@ -357,6 +358,18 @@ public static class Exporter
         string familyTemplates = Path.Combine(programdata, $@"Autodesk\RVT 2024\Family Templates");
         string randomFamily = Path.Combine(ovTemp, "fam2024.rfa");
 #endif
+#if REV2023
+        string familyTemplates = Path.Combine(programdata, $@"Autodesk\RVT 2023\Family Templates");
+        string randomFamily = Path.Combine(ovTemp, "fam2023.rfa");
+#endif
+#if REV2022
+        string familyTemplates = Path.Combine(programdata, $@"Autodesk\RVT 2022\Family Templates");
+        string randomFamily = Path.Combine(ovTemp, "fam2022.rfa");
+#endif
+#if REV2021
+        string familyTemplates = Path.Combine(programdata, $@"Autodesk\RVT 2021\Family Templates");
+        string randomFamily = Path.Combine(ovTemp, "fam2021.rfa");
+#endif
         if (!Directory.Exists(ovTemp))
         {
             Directory.CreateDirectory(ovTemp);
@@ -434,7 +447,9 @@ public static class Exporter
                     OpenOptions openOptions = new OpenOptions();
                     openOptions.Audit = false;
                     openOptions.AllowOpeningLocalByWrongUser = true;
+#if !REV2021
                     openOptions.IgnoreExtensibleStorageSchemaConflict = true;
+#endif
                     rDoc = app.OpenAndActivateDocument(rFile);
 
 #if DEBUG

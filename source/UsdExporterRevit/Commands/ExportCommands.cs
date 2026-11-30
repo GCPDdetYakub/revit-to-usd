@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: ElementId.Value is not available before Revit 2024; no color fill schemes in Revit 2021 (ColorFillScheme is not public in its API)
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
@@ -15,6 +16,14 @@ using Newtonsoft.Json;
 
 namespace UsdExporterRevit
 {
+#if REV2021
+// Revit 2021: Autodesk.Revit.DB.ColorFillScheme is not public. This placeholder takes its place
+// so the scheme lists below stay empty and the settings dialog shows no color fill schemes.
+internal sealed class ColorFillScheme
+{
+    public string Name => string.Empty;
+}
+#endif
 [Transaction(TransactionMode.Manual)]
 public class ExportCommand : IExternalCommand
 {
@@ -393,17 +402,29 @@ internal static class GetInput
 {
     public static long GetValue(this ElementId id)
     {
+#if REV2023 || REV2022 || REV2021
+        return id.IntegerValue;
+#else
         return id.Value;
+#endif
     }
     public static List<ColorFillScheme> RoomSchemes(Document doc)
     {
+#if REV2021
+        return new List<ColorFillScheme>();
+#else
         ElementId roomCategoryId = new ElementId(BuiltInCategory.OST_Rooms);
         return new FilteredElementCollector(doc).OfClass(typeof(ColorFillScheme)).Cast<ColorFillScheme>().Where(c => c.CategoryId.GetValue() == roomCategoryId.GetValue()).ToList();
+#endif
     }
     public static List<ColorFillScheme> SpaceSchemes(Document doc)
     {
+#if REV2021
+        return new List<ColorFillScheme>();
+#else
         ElementId roomCategoryId = new ElementId(BuiltInCategory.OST_MEPSpaces);
         return new FilteredElementCollector(doc).OfClass(typeof(ColorFillScheme)).Cast<ColorFillScheme>().Where(c => c.CategoryId.GetValue() == roomCategoryId.GetValue()).ToList();
+#endif
     }
 
     public static List<ViewSheetSet> PublishSets(Document doc)

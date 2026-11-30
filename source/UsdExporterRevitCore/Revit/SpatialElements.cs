@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: ElementId.GetValue() for Revit 2021-2023; no color fill schemes in Revit 2021 (ColorFillScheme is not public in its API)
 //
 using System;
 using System.Collections.Generic;
@@ -16,7 +17,12 @@ internal static class SpatialElements
 {
     private const string SpatialNamespace = "BIM:Spatial:";
     private static string _schemeParam = string.Empty;
+#if REV2021
+    // Revit 2021: ColorFillScheme is not public, color fill schemes are not exported.
+    private static object _scheme = null;
+#else
     private static ColorFillScheme _scheme = null;
+#endif
 
     public static void SetSchemeValues<T>(Document doc)
     {
@@ -28,6 +34,7 @@ internal static class SpatialElements
             settingType = UsdExporterRevitSettingType.SpaceColorScheme;
         }
 
+#if !REV2021
         List<SpatialElement> elements = new FilteredElementCollector(doc).OfCategory(category).Cast<SpatialElement>().ToList();
         if (elements.Count > 0)
         {
@@ -51,6 +58,7 @@ internal static class SpatialElements
                 return;
             }
         }
+#endif
         _scheme = null;
         _schemeParam = string.Empty;
     }
@@ -61,7 +69,7 @@ internal static class SpatialElements
         Link link = null;
         if (linkInstance != null)
         {
-            link = ExportManager.TryGetLink(linkInstance.Id.Value);
+            link = ExportManager.TryGetLink(linkInstance.Id.GetValue());
             t = linkInstance.GetTransform();
         }
 
@@ -81,10 +89,12 @@ internal static class SpatialElements
         // not a link
         if (t == null || link == null)
         {
+#if !REV2021
             if (_scheme != null)
             {
                 schemeMaterials = MaterialManager.ProcessColorScheme(ExportManager.MaterialStage.Default, _scheme, catName + "_");
             }
+#endif
             Prim geometryRoot = ExportManager.GetGeometryRoot(ExportManager.MainStage);
             if (geometryRoot.HasChild(UsdPrimNames.Instances))
             {
@@ -101,11 +111,13 @@ internal static class SpatialElements
         {
             Stage linkStage = ExportManager.GetStage(link.StageId);
             Stage linkMaterialStage = ExportManager.GetStage(link.MaterialStageId);
+#if !REV2021
             if (_scheme != null)
             {
                 schemeMaterials = MaterialManager.ProcessColorScheme(linkMaterialStage.Default, _scheme, catName + "_");
             }
             else
+#endif
             {
                 schemeMaterials = MaterialManager.CopySpatialElementMaterials(ExportManager.MaterialStage.Id, link.MaterialStageId);
             }
