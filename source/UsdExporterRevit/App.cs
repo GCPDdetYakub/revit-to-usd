@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: rename to Revit to USD (ribbon, settings and log folders); Revit 2021-2023 support
+// Modified by GCPD, 2026: rename to Revit to USD (ribbon, settings and log folders); Revit 2021-2023 support; Revit 2027 support
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
@@ -27,6 +27,11 @@ public class App : IExternalApplication
 
     // Track document titles to detect Save As operations
     private static Dictionary<int, string> documentTitleHistory = new Dictionary<int, string>();
+#if REV2027
+    private const string payloadPipeName = "UsdExporterRevitTestHarness_Payload2027";
+    private const string modelPipeName = "UsdExporterRevitTestHarness_OpenModel2027";
+    private const string messagePipeName = "UsdExporterRevitTestHarness_Message2027";
+#endif
 #if REV2026
     private const string payloadPipeName = "UsdExporterRevitTestHarness_Payload2026";
     private const string modelPipeName = "UsdExporterRevitTestHarness_OpenModel2026";
@@ -95,6 +100,9 @@ public class App : IExternalApplication
         usd.exporter.revit.core.startup();
         usd.exporter.revit.core.startupLog();
 
+#if REV2027
+        usd.exporter.revit.log.info("Revit to USD 2027");
+#endif
 #if REV2026
         usd.exporter.revit.log.info("Revit to USD 2026");
 #endif

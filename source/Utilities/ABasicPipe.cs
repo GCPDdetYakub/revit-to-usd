@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: Revit 2027 uses the .NET (Core) pipe branch
 //
 using System;
 using System.Collections.Generic;
@@ -46,7 +47,7 @@ public abstract class ABasicPipe
 
     public void Close()
     {
-#if REV2025 || REV2026
+#if REV2025 || REV2026 || REV2027
         if (OperatingSystem.IsWindows())
         {
             pipeStream.WaitForPipeDrain();

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: signature check disabled (GCPD builds are not NVIDIA-signed), dialog title Revit to USD; Revit 2021-2023 years
+// Modified by GCPD, 2026: signature check disabled (GCPD builds are not NVIDIA-signed), dialog title Revit to USD; Revit 2021-2023 years; Revit 2027 year
 //
 using System;
 using System.IO;
@@ -18,7 +18,9 @@ namespace UsdExporterRevit
 /// </summary>
 internal static class CodeIntegrity
 {
-#if REV2026
+#if REV2027
+    private const int RevitYear = 2027;
+#elif REV2026
     private const int RevitYear = 2026;
 #elif REV2025
     private const int RevitYear = 2025;

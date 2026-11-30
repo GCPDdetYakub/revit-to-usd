@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: Revit 2021-2023 support; OpenOptions.IgnoreExtensibleStorageSchemaConflict is not available in Revit 2021
+// Modified by GCPD, 2026: Revit 2021-2023 support; OpenOptions.IgnoreExtensibleStorageSchemaConflict is not available in Revit 2021; Revit 2027 support
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
@@ -346,6 +346,10 @@ public static class Exporter
 #region setup random family so we can close docs freely
         string programdata = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
         string ovTemp = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), @"ov\temp");
+#if REV2027
+        string familyTemplates = Path.Combine(programdata, $@"Autodesk\RVT 2027\Family Templates");
+        string randomFamily = Path.Combine(ovTemp, "fam2027.rfa");
+#endif
 #if REV2026
         string familyTemplates = Path.Combine(programdata, $@"Autodesk\RVT 2026\Family Templates");
         string randomFamily = Path.Combine(ovTemp, "fam2026.rfa");
