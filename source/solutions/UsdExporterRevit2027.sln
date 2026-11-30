@@ -3,9 +3,9 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{619A4B5B-F919-42A3-826A-3F9A37A978FB}") = "UsdExporterRevitCore2027", "..\UsdExporterRevitCore\UsdExporterRevitCore2027.csproj", "{8BE12250-63BD-49DC-8829-77C312BFD390}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UsdExporterRevitCore2027", "..\UsdExporterRevitCore\UsdExporterRevitCore2027.csproj", "{8BE12250-63BD-49DC-8829-77C312BFD390}"
 EndProject
-Project("{619A4B5B-F919-42A3-826A-3F9A37A978FB}") = "UsdExporterRevit2027", "..\UsdExporterRevit\UsdExporterRevit2027.csproj", "{040D79A2-E345-4F9F-8770-0EBD48F0FFF0}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "UsdExporterRevit2027", "..\UsdExporterRevit\UsdExporterRevit2027.csproj", "{040D79A2-E345-4F9F-8770-0EBD48F0FFF0}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
