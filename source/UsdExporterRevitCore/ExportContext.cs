@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023
+// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Lighting;
@@ -354,14 +354,11 @@ internal class ExportContext : IExportContext, IDisposable
         {
             inInstance = true;
         }
+        // Use the instance transform as reported by Revit. Flipped and mirrored family instances are
+        // already resolved by Revit: the node transform carries the flip rotation and the symbol
+        // geometry of mirrored instances is already reflected. Applying CorrectMirroredTransform on
+        // top of that reflected or rotated instances a second time (see the comment on that method).
         Transform t = node.GetTransform();
-
-        // Check if the family instance is mirrored and correct the transform
-        if (_element is FamilyInstance)
-        {
-            FamilyInstance fi = (FamilyInstance)_element;
-            t = CorrectMirroredTransform(t, fi);
-        }
 
         Transform multi = _transforms.Last().Multiply(t);
         _transforms.Add(multi);
@@ -819,6 +816,13 @@ internal class ExportContext : IExportContext, IDisposable
     }
 
     // Corrects the transform for mirrored family instances.
+    // No longer called (GCPD, 2026): InstanceNode.GetTransform() already includes HandFlipped /
+    // FacingFlipped, and Revit exports the geometry of mirrored instances already reflected.
+    // Negating basis vectors here, chosen by comparing world-space Hand/FacingOrientation to -1,
+    // reflected flipped or mirrored instances (and their shared nested families) through their
+    // insertion point: frames moved through the wall, mirrored windows lost their reflection,
+    // and the result depended on wall direction (no effect for walls at an angle).
+    // Kept for reference and to ease merging upstream changes.
     private Transform CorrectMirroredTransform(Transform t, FamilyInstance fi)
     {
         // Check if the family instance is mirrored
