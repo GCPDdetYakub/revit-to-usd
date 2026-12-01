@@ -33,6 +33,22 @@ Export settings: **Coordinate System = Internal Origin** (the log holds internal
   `--tol FEET` (default 0.03), `--all` (print OK elements too). Limitation: a reflection that keeps the
   element inside its box (symmetric family mirrored in place) is not detected; use a family-specific
   check for that.
+- `check_mirror.py` — any family: flips and mirroring. All meshes of every instance are transformed into
+  the instance's own frame (InstanceNode transform from the log), then instances of one family type are
+  compared with each other: non-mirrored instances (`Mirrored=False`, any rotation, wall direction or
+  flip arrows) must be identical, mirrored instances (`Mirrored=True`, Modify → Mirror) must be identical
+  too, and the two groups must differ (reported as a reflection across a local axis: X = hand, Y = facing,
+  Z = up, or across a plane offset from the insertion point). Detects instances moved through their
+  insertion point, reflected in place, or with the reflection lost or added — which `check_bbox.py`
+  can miss. The group reference is the instance that matches most others; the rest are listed.
+  Options: `--family TEXT` (types whose name contains TEXT; default all), `--include-nested` (also shared
+  nested families), `--tol FEET` (default 0.02), `--min N` (minimum instances per type, default 2).
+  A warning "mirrored and non-mirrored instances are identical" is expected for symmetric families;
+  for asymmetric ones it means the reflection was lost for the whole mirrored group (e.g. a shared
+  instancing prototype). Place at least one non-mirrored and one mirrored instance of each type.
+  ```powershell
+  & $hython tools\gcpd\verify\check_mirror.py $log 'C:\path\model.usdc' --export -1 --include-nested
+  ```
 - `check_windows.py` — windows with a shared nested sill (`Подоконник`) and drip (`Отлив`), e.g.
   `B2B_Окно_2створки`: sill and drip positions, frame depth between them, and the handle side
   (mirrored windows must have it on the opposite side). Options: `--family NAME`,
