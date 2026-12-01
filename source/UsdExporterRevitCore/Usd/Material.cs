@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures
 //
 using System;
 using System.Collections.Generic;
@@ -347,6 +348,13 @@ internal class Material : Prim
         transY = (transY.Equals(0)) ? 0 : (scaleY.Equals(0)) ? transY : 1 - (transY / scaleY);
         scaleX = (scaleX.Equals(0)) ? 0 : 1 / scaleX;
         scaleY = (scaleY.Equals(0)) ? 0 : 1 / scaleY;
+        // Texture rotation in degrees (Appearance -> Image -> Transforms -> Rotation); it was not exported before
+        AssetPropertyDouble rotProp = asset.FindByName("texture_WAngle") as AssetPropertyDouble;
+        double rotate = (rotProp == null) ? 0 : rotProp.Value;
+        if (!rotate.Equals(0))
+        {
+            this.Attributes.Floats.Add(OmniPBR.TextureRotation, (float)rotate);
+        }
 
         if (this.Module == OmniGlass.Module)
         {
@@ -1410,6 +1418,20 @@ internal class MaterialAttributes
                     break;
             }
         }
+        writePreviewTextureTransform(stageId, materialPath);
+    }
+
+    // The same texture scale/rotation/translation as the MDL shader, for the UsdPreviewSurface textures
+    private void writePreviewTextureTransform(long stageId, string materialPath)
+    {
+        usd.exporter.revit.GfVec2f scale = GfVec2fs.TryGetValue(OmniPBR.TextureScale, out usd.exporter.revit.GfVec2f s) ? s : new usd.exporter.revit.GfVec2f(1.0f, 1.0f);
+        usd.exporter.revit.GfVec2f translate = GfVec2fs.TryGetValue(OmniPBR.TextureTranslate, out usd.exporter.revit.GfVec2f t) ? t : new usd.exporter.revit.GfVec2f(0.0f, 0.0f);
+        float rotate = Floats.TryGetValue(OmniPBR.TextureRotation, out float r) ? r : 0.0f;
+        if (scale.x == 1.0f && scale.y == 1.0f && translate.x == 0.0f && translate.y == 0.0f && rotate == 0.0f)
+        {
+            return;
+        }
+        usd.exporter.revit.core.addTextureTransformToPreviewSurface(stageId, materialPath, scale, rotate, translate);
     }
 
     // Authors the emissive color to both the OmniPBR MDL shader and the UsdPreviewSurface shader so self-illuminated

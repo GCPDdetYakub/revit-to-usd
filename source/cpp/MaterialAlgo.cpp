@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: UsdPrimvarReader varname authored as string (UsdPreviewSurface spec)
+// Modified by GCPD, 2026: UsdPrimvarReader varname authored as string (UsdPreviewSurface spec); UsdTransform2d for preview textures
 //
 #include "MaterialAlgo.h"
 
@@ -1517,6 +1517,56 @@ extern "C"
 
         pxr::UsdShadeMaterial material(materialPrim);
         return usd::exporter::revit::core::addOpacityTextureToPbrMaterial(material, pxr::SdfAssetPath(texture_path));
+    }
+
+    // GCPD, 2026: UsdTransform2d between PrimST and every UsdUVTexture "st" input of the material, so that the
+    // UsdPreviewSurface network gets the same texture scale/rotation/translation as the MDL shader
+    // (texture_scale, texture_rotate, texture_translate). UsdTransform2d: result = in * scale, rotated by rotation
+    // (degrees, counter-clockwise), then + translation.
+    USD_EXPORTER_REVIT_API bool usd_exporter_revit_core_addTextureTransformToPreviewSurface(const long int stage_id, const char* material_path, const pxr::GfVec2f scale, const float rotation, const pxr::GfVec2f translation)
+    {
+        pxr::UsdStagePtr stage = usd::exporter::revit::core::stageCache.findStageFromId(stage_id);
+        if (stage == nullptr)
+        {
+            return false;
+        }
+
+        pxr::UsdPrim materialPrim = stage->GetPrimAtPath(pxr::SdfPath(material_path));
+        if (!materialPrim.IsValid() || !materialPrim.IsA<pxr::UsdShadeMaterial>())
+        {
+            return false;
+        }
+
+        pxr::UsdShadeShader stShader = pxr::UsdShadeShader::Get(stage, materialPrim.GetPath().AppendChild(pxr::TfToken("PrimST")));
+        if (!stShader)
+        {
+            return false; // no texture in the preview network
+        }
+        pxr::UsdShadeOutput stOutput = stShader.GetOutput(pxr::TfToken("result"));
+
+        pxr::UsdShadeShader transformShader = pxr::UsdShadeShader::Define(stage, materialPrim.GetPath().AppendChild(pxr::TfToken("StTransform")));
+        transformShader.CreateIdAttr(pxr::VtValue(pxr::TfToken("UsdTransform2d")));
+        transformShader.CreateInput(pxr::TfToken("in"), pxr::SdfValueTypeNames->Float2).ConnectToSource(stOutput);
+        transformShader.CreateInput(pxr::TfToken("scale"), pxr::SdfValueTypeNames->Float2).Set(scale);
+        transformShader.CreateInput(pxr::TfToken("rotation"), pxr::SdfValueTypeNames->Float).Set(rotation);
+        transformShader.CreateInput(pxr::TfToken("translation"), pxr::SdfValueTypeNames->Float2).Set(translation);
+        pxr::UsdShadeOutput transformOutput = transformShader.CreateOutput(pxr::TfToken("result"), pxr::SdfValueTypeNames->Float2);
+
+        for (const pxr::UsdPrim& child : materialPrim.GetChildren())
+        {
+            pxr::UsdShadeShader texShader(child);
+            pxr::TfToken id;
+            if (!texShader || !texShader.GetShaderId(&id) || id != pxr::TfToken("UsdUVTexture"))
+            {
+                continue;
+            }
+            pxr::UsdShadeInput stInput = texShader.GetInput(pxr::TfToken("st"));
+            if (stInput)
+            {
+                stInput.ConnectToSource(transformOutput);
+            }
+        }
+        return true;
     }
 
 

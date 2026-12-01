@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: usd_exporter_revit_core_addTextureTransformToPreviewSurface
 //
 #pragma once
 
@@ -472,6 +473,19 @@ extern "C"
      * @returns Whether or not the texture was added to the material
      */
     USD_EXPORTER_REVIT_API bool usd_exporter_revit_core_addOpacityTextureToPbrMaterial(const long int stage_id, const char* material_path, const char* texture_path);
+
+    /**
+     * GCPD, 2026: adds a UsdTransform2d shader ("StTransform") between the "PrimST" primvar reader and the "st" input
+     * of every UsdUVTexture shader of the material (UsdPreviewSurface network). Call after the textures were added.
+     *
+     * @param stage_id          Stage Id.
+     * @param material_path     The UsdShadeMaterial prim
+     * @param scale             UV scale (same as the MDL texture_scale)
+     * @param rotation          Rotation in degrees (same as the MDL texture_rotate)
+     * @param translation       UV translation (same as the MDL texture_translate)
+     * @returns Whether the transform was added (false if the material has no preview textures)
+     */
+    USD_EXPORTER_REVIT_API bool usd_exporter_revit_core_addTextureTransformToPreviewSurface(const long int stage_id, const char* material_path, const pxr::GfVec2f scale, const float rotation, const pxr::GfVec2f translation);
 
     /**
      * Defines a UsdShadeMaterial and connected UsdShadeShaders using OmniGlass.mdl and UsdPreviewSurface with the specified input attributes.
