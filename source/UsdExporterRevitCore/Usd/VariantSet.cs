@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: separate prototypes for mirrored instances
 //
 using System;
 using System.Collections.Generic;
@@ -21,7 +22,7 @@ internal class VariantSet : Prim
         Options = new List<VariantOption>();
     }
 
-    public bool HasOption(long typeId, Dictionary<long, double> materialAreas, out string optionName)
+    public bool HasOption(long typeId, Dictionary<long, double> materialAreas, out string optionName, bool? mirrored = null)
     {
         optionName = string.Empty;
 
@@ -29,6 +30,8 @@ internal class VariantSet : Prim
         foreach (VariantOption option in Options)
         {
             if (option.RevitTypeId != typeId)
+                continue;
+            if (mirrored.HasValue && option.Mirrored != mirrored.Value)
                 continue;
 
             Stage stage = ExportManager.GetStage(option.GeometryStageId);
@@ -85,6 +88,8 @@ internal class VariantOption : Prim
     public List<MaterialOverride> MaterialBindings;
     public long GeometryStageId;
     public long RevitTypeId;
+    // Option holds the geometry of mirrored instances (Revit exports it already reflected).
+    public bool Mirrored;
 
     public VariantOption(long stageId, long revitTypeId, string name, Prim parent) : base(stageId, name, parent)
     {

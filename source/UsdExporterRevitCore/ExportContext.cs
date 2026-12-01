@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms
+// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms; separate prototypes for mirrored instances
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Lighting;
@@ -164,10 +164,15 @@ internal class ExportContext : IExportContext, IDisposable
                 List<MeshData> meshData = ec.GetPrototypeMeshData();
                 Dictionary<long, double> mats = meshData.ToDictionary(m => m.MaterialId, m => m.MaterialArea);
 
+                // Revit exports the geometry of a mirrored instance already reflected, so mirrored and
+                // non-mirrored instances of one type need separate prototypes (the instance's own flag;
+                // shared nested families have their own Mirrored).
+                bool mirrored = (_element as FamilyInstance)?.Mirrored ?? false;
+
                 // internal class workflow
                 if (ExportManager.Settings.Options.FamilyInstanceStyle == FamilyInstancingStyle.InternalClasses)
                 {
-                    ClassPrim classPrim = ExportManager.TryGetClass(ec.Prim.StageId, ec.TypeId, mats);
+                    ClassPrim classPrim = ExportManager.TryGetClass(ec.Prim.StageId, ec.TypeId, mats, mirrored);
                     if (classPrim != null)
                     {
                         if (classPrim.Active)
@@ -190,6 +195,7 @@ internal class ExportContext : IExportContext, IDisposable
                             }
                         }
                         classPrim = new ClassPrim(_stage.Id, ec.TypeName + "_" + familyProto.Children.Count, familyProto, ec.TypeId, ClassHolding.InternalFamilyType);
+                        classPrim.Mirrored = mirrored;
 
                         foreach (MeshData m in meshData)
                         {
@@ -248,10 +254,10 @@ internal class ExportContext : IExportContext, IDisposable
 
                     // construct the option if missing
                     string optionName;
-                    if (!classPrim.Family.VariantSet.HasOption(ec.TypeId, mats, out optionName))
+                    if (!classPrim.Family.VariantSet.HasOption(ec.TypeId, mats, out optionName, mirrored))
                     {
                         // optionName = ec.Parts.First().SymbolName;
-                        VariantOption variant = classPrim.Family.AddVariantOption(ec.TypeId, ec.Parts.First().SymbolName);
+                        VariantOption variant = classPrim.Family.AddVariantOption(ec.TypeId, ec.Parts.First().SymbolName, mirrored);
                         optionName = variant.Name;
                         ec.Prim.VariantSet = classPrim.Family.VariantSet.Name;
                         ec.Prim.VariantOption = variant.Name;

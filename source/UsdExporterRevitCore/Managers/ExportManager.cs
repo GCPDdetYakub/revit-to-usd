@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd; ElementId.Value is not available before Revit 2024
+// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd; ElementId.Value is not available before Revit 2024; separate prototypes for mirrored instances
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Mechanical;
@@ -263,7 +263,7 @@ internal static class ExportManager
         return null;
     }
 
-    public static ClassPrim TryGetClass(long stageId, long elementId, Dictionary<long, double> mats)
+    public static ClassPrim TryGetClass(long stageId, long elementId, Dictionary<long, double> mats, bool? mirrored = null)
     {
 #if DEBUG && EXPORT_MANAGER
         usd.exporter.revit.log.info($"Getting Class in stage {stageId} for type {elementId}");
@@ -293,6 +293,10 @@ internal static class ExportManager
                 {
                     foreach (ClassPrim c in classes)
                     {
+                        if (mirrored.HasValue && c.Mirrored != mirrored.Value)
+                        {
+                            continue;
+                        }
                         List<Mesh> meshes = c.Instance.Children.Where(p => p is Mesh).Cast<Mesh>().ToList();
                         int missing = 0;
                         foreach (KeyValuePair<long, double> mat in mats)
@@ -363,6 +367,10 @@ internal static class ExportManager
                             {
                                 foreach (ClassPrim c in classes)
                                 {
+                                    if (mirrored.HasValue && c.Mirrored != mirrored.Value)
+                                    {
+                                        continue;
+                                    }
                                     List<Mesh> meshes = c.Instance.Children.Where(p => p is Mesh).Cast<Mesh>().ToList();
                                     int missing = 0;
                                     foreach (KeyValuePair<long, double> mat in mats)
@@ -399,7 +407,7 @@ internal static class ExportManager
                                 foreach (ClassPrim c in classes)
                                 {
                                     string optionName;
-                                    if (c.Family.VariantSet.HasOption(elementId, mats, out optionName))
+                                    if (c.Family.VariantSet.HasOption(elementId, mats, out optionName, mirrored))
                                     {
                                         _class = c;
                                     }

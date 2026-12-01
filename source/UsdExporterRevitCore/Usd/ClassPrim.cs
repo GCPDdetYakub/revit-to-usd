@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: separate prototypes for mirrored instances
 //
 using Autodesk.Revit.DB;
 using System;
@@ -17,6 +18,8 @@ internal class ClassPrim : Prim
     public Scope MaterialScope;
     public ClassHolding Holding;
     public long FamilyTypeId;
+    // Prototype of mirrored instances (Revit exports their geometry already reflected).
+    public bool Mirrored;
 
     public Family Family;
 
