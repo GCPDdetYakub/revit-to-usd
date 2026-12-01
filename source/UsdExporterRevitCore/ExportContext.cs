@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms; separate prototypes for mirrored instances
+// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms; separate prototypes for mirrored instances; temporary mirror diagnostics (RTU_DEBUG_MIRROR=1)
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Lighting;
@@ -36,6 +36,10 @@ internal class ExportContext : IExportContext, IDisposable
     List<ElementContext> _ec = new List<ElementContext>();
 
     List<Transform> _transforms = new List<Transform>() { Transform.Identity };
+
+    // GCPD diagnostics: log mirrored-instance transforms when RTU_DEBUG_MIRROR=1 (off by default).
+    private readonly bool _debugMirror = Environment.GetEnvironmentVariable("RTU_DEBUG_MIRROR") == "1";
+    private View _debugView = null;
 
     public ExportContext()
     {
@@ -365,6 +369,7 @@ internal class ExportContext : IExportContext, IDisposable
         // geometry of mirrored instances is already reflected. Applying CorrectMirroredTransform on
         // top of that reflected or rotated instances a second time (see the comment on that method).
         Transform t = node.GetTransform();
+        Transform tBeforeCorrection = t;
 
         Transform multi = _transforms.Last().Multiply(t);
         _transforms.Add(multi);
@@ -374,6 +379,10 @@ internal class ExportContext : IExportContext, IDisposable
 #else
         ElementId symbolId = node.GetSymbolGeometryId().SymbolId;
 #endif
+        if (_debugMirror)
+        {
+            LogMirrorDiagnostics(symbolId, tBeforeCorrection, t, multi);
+        }
         _ec.Last().AddPart(new Part(_doc.GetElement(symbolId), t));
 
         ElementId typeId = _element.GetTypeId();
@@ -807,6 +816,10 @@ internal class ExportContext : IExportContext, IDisposable
 
     public RenderNodeAction OnViewBegin(ViewNode node)
     {
+        if (_debugMirror && _debugView == null)
+        {
+            _debugView = _doc.GetElement(node.ViewId) as View;
+        }
         return RenderNodeAction.Proceed;
     }
 
@@ -819,6 +832,60 @@ internal class ExportContext : IExportContext, IDisposable
         _doc = ExportManager.GetMainDocument();
         _stage = ExportManager.MainStage;
         return true;
+    }
+
+    // GCPD diagnostics (RTU_DEBUG_MIRROR=1): one log line per InstanceNode with the top element's
+    // flip flags and the instance transform before/after CorrectMirroredTransform.
+    private void LogMirrorDiagnostics(ElementId symbolId, Transform before, Transform after, Transform multi)
+    {
+        try
+        {
+            string F(double v) => v.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+            string V(XYZ p) => p == null ? "null" : $"({F(p.X)},{F(p.Y)},{F(p.Z)})";
+            string T(Transform x) => $"det={F(x.Determinant)} refl={x.HasReflection} O={V(x.Origin)} X={V(x.BasisX)} Y={V(x.BasisY)} Z={V(x.BasisZ)}";
+
+            Element symbol = _doc.GetElement(symbolId);
+            string symbolName = symbol == null ? "null" : ((symbol as FamilySymbol) != null ? $"{((FamilySymbol)symbol).FamilyName}:{symbol.Name}" : symbol.Name);
+            string elementName = _element is FamilyInstance efi && efi.Symbol != null ? $"{efi.Symbol.FamilyName}:{efi.Symbol.Name}" : _element?.Name;
+            string flags = "not FamilyInstance";
+            if (_element is FamilyInstance fi)
+            {
+                string super = fi.SuperComponent == null ? "-" : fi.SuperComponent.Id.GetValue().ToString();
+                string host = fi.Host == null ? "-" : fi.Host.Id.GetValue().ToString();
+                flags = $"hand={fi.HandFlipped} facing={fi.FacingFlipped} mirrored={fi.Mirrored} handOri={V(fi.HandOrientation)} facingOri={V(fi.FacingOrientation)} super={super} host={host}";
+                Transform own = fi.GetTransform();
+                flags += $" | fi.GetTransform: {T(own)}";
+            }
+            bool changed = !before.AlmostEqual(after);
+
+            // World bounding box of the top element in the exported view (model box as fallback,
+            // e.g. for elements of linked documents). Corners are mapped by the box transform.
+            string bbox = "bbox=null";
+            BoundingBoxXYZ bb = null;
+            string bbSource = "view";
+            if (_element != null && _debugView != null && _element.Document.Equals(_debugView.Document))
+            {
+                bb = _element.get_BoundingBox(_debugView);
+            }
+            if (bb == null && _element != null)
+            {
+                bb = _element.get_BoundingBox(null);
+                bbSource = "model";
+            }
+            if (bb != null)
+            {
+                Transform bt = bb.Transform ?? Transform.Identity;
+                bbox = $"bbox({bbSource}) min={V(bt.OfPoint(bb.Min))} max={V(bt.OfPoint(bb.Max))}";
+            }
+
+            usd.exporter.revit.log.info(
+                $"[RTU_MIRROR] elem={_element?.Id.GetValue()} \"{elementName}\" nested={inNestedInstance} depth={_transforms.Count - 1} symbol={symbolId.GetValue()} \"{symbolName}\" | {bbox} | {flags}" +
+                $" | node: {T(before)} | corrected={changed}: {T(after)} | world: {T(multi)}");
+        }
+        catch (Exception ex)
+        {
+            usd.exporter.revit.log.warning($"[RTU_MIRROR] diagnostics failed: {ex.Message}");
+        }
     }
 
     // Corrects the transform for mirrored family instances.
