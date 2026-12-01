@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: BIM parameter values keep double quotes (were replaced with "in"); full precision of numeric values; parameters with the same name are kept
+// Modified by GCPD, 2026: BIM parameter values keep double quotes (were replaced with "in"); full precision of numeric values; parameters with the same name are kept; empty element reference written as Revit shows it
 //
 using System;
 using System.Collections.Generic;
@@ -131,7 +131,8 @@ internal class Xform : Prim
                     }
                     else
                     {
-                        value = none;
+                        // No element (e.g. "Phase Demolished" not set): the text Revit shows ("None" / "Нет"), empty if none
+                        value = p.AsValueString() ?? string.Empty;
                     }
                 }
                 catch (Exception ex)
