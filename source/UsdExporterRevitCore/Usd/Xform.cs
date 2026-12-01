@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: BIM parameter values keep double quotes (were replaced with "in")
 //
 using System;
 using System.Collections.Generic;
@@ -152,7 +153,7 @@ internal class Xform : Prim
         {
             value = string.Empty;
         }
-        value = value.Replace("\"", "in"); // " <--this will do bad things if exporting usda!
+        // Quotes are kept as is: the value is written through the USD API, which escapes it in .usda
         bimData.Add(new BIMdata(nameSpace, key, value));
     }
 }
