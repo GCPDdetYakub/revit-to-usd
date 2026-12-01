@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: BIM parameter values keep double quotes (were replaced with "in")
+// Modified by GCPD, 2026: BIM parameter values keep double quotes (were replaced with "in"); full precision of numeric values
 //
 using System;
 using System.Collections.Generic;
@@ -141,11 +141,45 @@ internal class Xform : Prim
                 }
             }
         }
+        else if (p.StorageType == StorageType.Double && p.HasValue)
+        {
+            value = fullPrecisionValueString(p, e) ?? p.AsValueString();
+        }
         else
         {
             value = p.AsValueString();
         }
         return new Tuple<string, string>(key, value);
+    }
+    // AsValueString() rounds to the display accuracy of the project units (area 9.578 m2 -> "9,58").
+    // Same project units, symbol and decimal separator, but up to 6 decimals without trailing zeros.
+    // Returns null when the units do not allow it (e.g. feet and fractional inches): then the project format is used.
+    private static string fullPrecisionValueString(Parameter p, Element e)
+    {
+        const double accuracy = 0.000001;
+        try
+        {
+#if REV2021
+            ForgeTypeId spec = p.Definition.GetSpecTypeId();
+#else
+            ForgeTypeId spec = p.Definition.GetDataType();
+#endif
+            FormatOptions options = new FormatOptions(e.Document.GetUnits().GetFormatOptions(spec));
+            if (!options.IsValidAccuracy(accuracy))
+            {
+                return null;
+            }
+            options.Accuracy = accuracy;
+            if (options.CanSuppressTrailingZeros())
+            {
+                options.SuppressTrailingZeros = true;
+            }
+            return p.AsValueString(options);
+        }
+        catch (Exception)
+        {
+            return null; // not a measurable spec (e.g. number, integer-like) or invalid options
+        }
     }
     private void addProperty(string nameSpace, string key, string value)
     {
