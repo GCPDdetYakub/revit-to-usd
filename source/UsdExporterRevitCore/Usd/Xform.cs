@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: BIM parameter values keep double quotes (were replaced with "in"); full precision of numeric values
+// Modified by GCPD, 2026: BIM parameter values keep double quotes (were replaced with "in"); full precision of numeric values; parameters with the same name are kept
 //
 using System;
 using System.Collections.Generic;
@@ -188,7 +188,14 @@ internal class Xform : Prim
             value = string.Empty;
         }
         // Quotes are kept as is: the value is written through the USD API, which escapes it in .usda
-        bimData.Add(new BIMdata(nameSpace, key, value));
+        // Two parameters with the same name (e.g. a shared and a family parameter) would be written to the same
+        // attribute and the first value lost: the second one gets " (2)", the third " (3)", ...
+        string unique = key;
+        for (int n = 2; bimData.Exists(d => d.NameSpace == nameSpace && d.Name == unique); n++)
+        {
+            unique = key + " (" + n + ")";
+        }
+        bimData.Add(new BIMdata(nameSpace, unique, value));
     }
 }
 
