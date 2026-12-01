@@ -54,6 +54,25 @@ Export settings: **Coordinate System = Internal Origin** (the log holds internal
   (mirrored windows must have it on the opposite side). Options: `--family NAME`,
   `--frame-mesh Mesh_<material id>`, `--handle-mesh Mesh_<material id>` (mesh names depend on the
   material ids of the family).
+- `check_usd.py` — USD standard check with `usdchecker` (OpenUSD validators) from
+  `_build\target-deps\usd\release\bin`. `usdchecker.exe` cannot open non-ASCII paths, so the file is copied with
+  `Looks.usd[c]`, `Looks\` and `Families\` into `%TEMP%\rtu_check_<pid>` (removed afterwards, `--keep` leaves it).
+  Messages about MDL (`MissingSourceTypeInRegistry` for sourceType `mdl`, unresolvable `OmniPBR.mdl` /
+  `OmniGlass.mdl`) are listed as expected; everything else is an error. Runtime DLLs (tbb, python) are taken from
+  the first `_build\gcpd-plugins\<variant>\RevitToUsd` (`--dlls DIR` to override). Any Python 3, no `pxr` needed.
+  Note: the OpenUSD validators run from Houdini (`UsdValidation` in hython) report extra `MismatchedPropertyType`
+  for `UsdUVTexture` inputs (`file`, `st`, `wrapS`, ...) because of Houdini's own shader registry; use `usdchecker`
+  from the build dependencies.
+  ```powershell
+  & $hython tools\gcpd\verify\check_usd.py 'C:\path\model.usdc'
+  ```
+- `check_texture.py` — texture tile size (mm) on the geometry in the MDL network (`texture_scale`) and in the
+  UsdPreviewSurface network (`UsdTransform2d` "StTransform"; without it one tile per st unit), plus translation
+  and rotation in both. st units per metre are measured on the meshes bound to the material (Revit writes st in
+  feet). Options: `--material TEXT`, `--expect MM_X,MM_Y` (Revit: Appearance → Image → Sample size), `--tol MM`.
+  ```powershell
+  & $hython tools\gcpd\verify\check_texture.py 'C:\path\model.usdc' --material Кирпич --expect 1300,1200
+  ```
 - `rtu_log.py` — shared helpers (log parsing, USD bounding boxes).
 
 Exit code: 0 — all checked elements are in place, 1 — problems found, 2 — usage error.
