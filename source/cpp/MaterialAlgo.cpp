@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: UsdPrimvarReader varname authored as string (UsdPreviewSurface spec)
 //
 #include "MaterialAlgo.h"
 
@@ -609,7 +610,7 @@ UsdShadeShader findOrCreateStPrimvarReader(UsdShadeMaterial& material)
     // Whether the shader already existed or not, make sure that the attributes work for the primvar reader
     stShader.CreateIdAttr(VtValue(_tokens->usdPreviewSurfacePrimvarReader));
     stShader.CreateOutput(_tokens->usdPreviewSurfaceResult, SdfValueTypeNames->Float2);
-    stShader.CreateInput(_tokens->usdPreviewSurfaceVarname, SdfValueTypeNames->Token).Set(UsdUtilsGetPrimaryUVSetName());
+    stShader.CreateInput(_tokens->usdPreviewSurfaceVarname, SdfValueTypeNames->String).Set(UsdUtilsGetPrimaryUVSetName().GetString());
 
     return stShader;
 }
