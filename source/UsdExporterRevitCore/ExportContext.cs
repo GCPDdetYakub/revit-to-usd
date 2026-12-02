@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms; separate prototypes for mirrored instances; skipped and nested links restore the state of their parent
+// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms; separate prototypes for mirrored instances; skipped and nested links restore the state of their parent; categories by BuiltInCategory
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Lighting;
@@ -329,7 +329,7 @@ internal class ExportContext : IExportContext, IDisposable
             _ec.RemoveAt(_ec.Count - 1);
         }
 
-        if (!(_element.Category.Name == "Lighting Fixtures" && ExportManager.Settings.Options.IncludeLights))
+        if (!(_element.Category.GetBuiltInCategory() == BuiltInCategory.OST_LightingFixtures && ExportManager.Settings.Options.IncludeLights))
         {
             // ElementEnd happens BEFORE OnLight, so we need to keep these around and nullify later
             // if we are exporting light emitting elements

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd; ElementId.Value is not available before Revit 2024; separate prototypes for mirrored instances; every export is written to its own folder; RVT Links category by BuiltInCategory
+// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd; ElementId.Value is not available before Revit 2024; separate prototypes for mirrored instances; every export is written to its own folder; categories by BuiltInCategory (names are localized)
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Mechanical;
@@ -41,7 +41,7 @@ internal static class ExportManager
     public static readonly double RadiansToDegrees = 180.0 / Math.PI;
     public static readonly double REVIT_DEFAULT_MPU = 0.3048;
 
-    public static readonly List<string> DoNotInstanceCategories = new List<string>() { "Curtain Wall Mullions", "Curtain Panels", "Parking" };
+    public static readonly List<BuiltInCategory> DoNotInstanceCategories = new List<BuiltInCategory>() { BuiltInCategory.OST_CurtainWallMullions, BuiltInCategory.OST_CurtainWallPanels, BuiltInCategory.OST_Parking };
 
     public static string OvTempFolder = string.Empty;
 
@@ -619,7 +619,7 @@ internal static class ExportManager
                     }
                     if (family != null)
                     {
-                        if (element is FamilyInstance && !DoNotInstanceCategories.Contains(element.Category.Name) && Settings.Options.InstanceFamilies &&
+                        if (element is FamilyInstance && !DoNotInstanceCategories.Contains(element.Category.GetBuiltInCategory()) && Settings.Options.InstanceFamilies &&
                             (Settings.Options.FamilyInstanceStyle == FamilyInstancingStyle.ExternalAssetAsReference || Settings.Options.FamilyInstanceStyle == FamilyInstancingStyle.ExternalAssetAsPayload))
                         {
                             prim = createXform(element, family, linkId);
@@ -681,14 +681,14 @@ internal static class ExportManager
                     XYZ start = line.GetEndPoint(0);
                     XYZ end = line.GetEndPoint(1);
                     double radius = 1.0;
-                    switch (element.Category.Name)
+                    switch (element.Category.GetBuiltInCategory())
                     {
-                        case "Conduits":
-                            Parameter outerDiameter = element.GetParameters("Outside Diameter")[0];
+                        case BuiltInCategory.OST_Conduit:
+                            Parameter outerDiameter = element.get_Parameter(BuiltInParameter.RBS_CONDUIT_OUTER_DIAM_PARAM);
                             radius = outerDiameter.AsDouble() / 2.0;
                             break;
                         default:
-                            Parameter p = element.GetParameters("Diameter")[0];
+                            Parameter p = element.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM) ?? element.get_Parameter(BuiltInParameter.RBS_CURVE_DIAMETER_PARAM);
                             radius = p.AsDouble() / 2.0;
                             break;
                     }
@@ -838,7 +838,7 @@ internal static class ExportManager
         }
     }
 
-    private readonly static List<string> lineBasedCategories = new List<string>() { "Pipes", "Conduits", "Ducts" };
+    private readonly static List<BuiltInCategory> lineBasedCategories = new List<BuiltInCategory>() { BuiltInCategory.OST_PipeCurves, BuiltInCategory.OST_Conduit, BuiltInCategory.OST_DuctCurves };
 
     private static bool isLineBased(Element element)
     {
@@ -862,15 +862,16 @@ internal static class ExportManager
         bool isCylinder = false;
         if (element.Category != null)
         {
-            if (lineBasedCategories.Contains(element.Category.Name))
+            BuiltInCategory category = element.Category.GetBuiltInCategory();
+            if (lineBasedCategories.Contains(category))
             {
-                switch (element.Category.Name)
+                switch (category)
                 {
-                    case "Pipes":
+                    case BuiltInCategory.OST_PipeCurves:
                         return isLineBased(element);
-                    case "Conduits":
+                    case BuiltInCategory.OST_Conduit:
                         return isLineBased(element);
-                    case "Ducts":
+                    case BuiltInCategory.OST_DuctCurves:
                         ElementId typeId = element.GetTypeId();
                         Element e = element.Document.GetElement(typeId);
                         if (e is DuctType)

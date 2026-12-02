@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: categories by BuiltInCategory (names are localized)
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Lighting;
@@ -21,6 +22,7 @@ internal class ElementContext
     public string TypeName;
     public string FamilyName;
     public string Category;
+    public BuiltInCategory BuiltInCategory;
     public string Document;
     public Prim Prim;
     public Transform LocalTransform;
@@ -46,6 +48,7 @@ internal class ElementContext
         }
         Document = e.Document.Title;
         Category = (e.Category != null) ? e.Category.Name : "NULL";
+        BuiltInCategory = e.Category.GetBuiltInCategory();
         Prim = prim;
         LocalTransform = t;
         Parts = new List<Part>();
@@ -116,7 +119,7 @@ internal class ElementContext
     // does not check if settings allow instancing
     public bool IsInstance()
     {
-        if (ExportManager.DoNotInstanceCategories.Contains(this.Category))
+        if (ExportManager.DoNotInstanceCategories.Contains(this.BuiltInCategory))
         {
             return false;
         }
