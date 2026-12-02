@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: UsdPrimvarReader varname authored as string (UsdPreviewSurface spec); UsdTransform2d for preview textures
+// Modified by GCPD, 2026: UsdPrimvarReader varname authored as string (UsdPreviewSurface spec); UsdTransform2d for preview textures; scale and bias of normal textures
 //
 #include "MaterialAlgo.h"
 
@@ -630,13 +630,11 @@ UsdShadeInput createMaterialLinkedMdlFileInput(UsdShadeMaterial& materialPrim, c
 
 // Check if the file extension for the texture asset matches a set of known 8 bit texture formats
 // Note, the UsdShadInput provided is expected to be for an SdfAssetPath for the shader's texture file input
-bool isEightBitTextureFormat(const UsdShadeInput& textureAssetPathInput)
+bool isEightBitTextureFormat(const SdfAssetPath& texturePath)
 {
-    SdfAssetPath resolvedTexturePath;
-    textureAssetPathInput.Get(&resolvedTexturePath);
-
     static const std::vector<std::string> s_eightBitFormats = { "bmp", "tga", "jpg", "jpeg", "png", "tif" };
-    std::string ext = ArGetResolver().GetExtension(resolvedTexturePath.GetResolvedPath());
+    // the authored path: the shader input is connected and the texture may not be copied next to the layer yet
+    std::string ext = TfStringToLower(ArGetResolver().GetExtension(texturePath.GetAssetPath()));
     return std::find(s_eightBitFormats.begin(), s_eightBitFormats.end(), ext) != s_eightBitFormats.end();
 }
 
@@ -716,7 +714,7 @@ bool addNormalTextureToPbrMaterial(UsdShadeMaterial& material, const SdfAssetPat
     normalShader.CreateInput(_tokens->usdPreviewSurfaceSourceColorSpace, SdfValueTypeNames->Token).Set(_tokens->colorSpaceRaw);
     normalShader.CreateInput(_tokens->usdPreviewSurfaceWrapS, SdfValueTypeNames->Token).Set(_tokens->usdPreviewSurfaceRepeat);
     normalShader.CreateInput(_tokens->usdPreviewSurfaceWrapT, SdfValueTypeNames->Token).Set(_tokens->usdPreviewSurfaceRepeat);
-    if (isEightBitTextureFormat(normalShader.GetInput(_tokens->usdPreviewSurfaceFile)))
+    if (isEightBitTextureFormat(texturePath))
     {
         // set the scale and bias to adjust normals into tangent space
         normalShader.CreateInput(_tokens->usdPreviewSurfaceScale, SdfValueTypeNames->Float4).Set(GfVec4f(2, 2, 2, 1));
