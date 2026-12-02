@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms; separate prototypes for mirrored instances
+// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms; separate prototypes for mirrored instances; skipped and nested links restore the state of their parent
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Lighting;
@@ -24,6 +24,9 @@ internal class ExportContext : IExportContext, IDisposable
     private Document _doc = null;
     bool inLink = false;
     Link _link = null;
+
+    // state to return to at OnLinkEnd, one entry per OnLinkBegin (Revit calls OnLinkEnd for skipped links too)
+    private readonly Stack<(bool entered, Stage stage, Document doc, bool inLink, Link link)> _linkStates = new Stack<(bool, Stage, Document, bool, Link)>();
     private ProgressUpdate _progressUpdate = null;
     private readonly Stopwatch _elementTimer = new Stopwatch();
     private readonly Stopwatch _progressTimer = Stopwatch.StartNew();
@@ -543,8 +546,10 @@ internal class ExportContext : IExportContext, IDisposable
         if (ExportManager.Settings.Options.IncludeLinks)
         {
             Link link = ExportManager.TryGetLink(_element.Id.GetValue());
-            if (link != null && ExportManager.TryGetStage(link.StageId, out _stage))
+            if (link != null && ExportManager.TryGetStage(link.StageId, out Stage linkStage))
             {
+                _linkStates.Push((true, _stage, _doc, inLink, _link));
+                _stage = linkStage;
                 inLink = true;
                 _link = link;
                 _doc = node.GetDocument();
@@ -552,6 +557,7 @@ internal class ExportContext : IExportContext, IDisposable
                 return RenderNodeAction.Proceed;
             }
         }
+        _linkStates.Push((false, _stage, _doc, inLink, _link));
         return RenderNodeAction.Skip;
     }
 
@@ -560,12 +566,27 @@ internal class ExportContext : IExportContext, IDisposable
 #if DEBUG && EXPORT_CONTEXT
         usd.exporter.revit.log.info("End Link");
 #endif
-        _stage = ExportManager.MainStage;
-        _doc = ExportManager.GetMainDocument();
-        Xform linkXform = ExportManager.GetPrim(_doc.Title, _link.LinkId) as Xform;
+        // the element of the link is finished here, OnElementEnd must not process it
+        _prim = null;
+        _element = null;
+
+        if (_linkStates.Count == 0)
+        {
+            return;
+        }
+        var state = _linkStates.Pop();
+        if (!state.entered)
+        {
+            return;
+        }
+        Link finished = _link;
+        _stage = state.stage;
+        _doc = state.doc;
+        inLink = state.inLink;
+        _link = state.link;
+        Xform linkXform = ExportManager.GetPrim(_doc.Title, finished.LinkId) as Xform;
         usd.exporter.revit.log.info(linkXform.Path);
-        linkXform.SetTransform(_link.Transform);
-        inLink = false;
+        linkXform.SetTransform(finished.Transform);
     }
 
     public void OnMaterial(MaterialNode node)
