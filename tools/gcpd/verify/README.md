@@ -73,6 +73,11 @@ Export settings: **Coordinate System = Internal Origin** (the log holds internal
   ```powershell
   & $hython tools\gcpd\verify\check_texture.py 'C:\path\model.usdc' --material Кирпич --expect 1300,1200
   ```
+- `check_paths.py` — every reference, payload and texture path in the folder of an export must be relative (`./...`),
+  stay inside the folder and exist. `OmniPBR.mdl` and `OmniGlass.mdl` are skipped.
+  ```powershell
+  & $hython tools\gcpd\verify\check_paths.py 'C:\path\model'
+  ```
 - `rtu_log.py` — shared helpers (log parsing, USD bounding boxes).
 
 Exit code: 0 — all checked elements are in place, 1 — problems found, 2 — usage error.
