@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: links are referenced after the unit conversion
 //
 using System;
 using System.Collections.Generic;
@@ -102,8 +103,11 @@ internal class Stage
             {
                 refStage.Write();
             }
-            string relativePath = GetRelativePathToStage(refStage);
-            child.Key.WriteReference();
+            // links are referenced after the unit conversion below: their content is already converted
+            if (!isLinkStage(child.Value))
+            {
+                child.Key.WriteReference();
+            }
         }
 
         // write meshes and cylinders + bind materials
@@ -118,11 +122,24 @@ internal class Stage
         // Convert stage units from feet
         Stage.ConvertMetersPerUnit(Id, ExportManager.Settings.Options.UnitType);
 
+        foreach (KeyValuePair<Prim, long> child in ChildReferences)
+        {
+            if (isLinkStage(child.Value))
+            {
+                child.Key.WriteReference();
+            }
+        }
+
         // save it
         usd.exporter.revit.core.saveStage(Id, "Exported from Revit");
         usd.exporter.revit.core.evictStage(Id);
 
         Written = true;
+    }
+
+    private bool isLinkStage(long stageId)
+    {
+        return Links.Values.Any(l => l.StageId == stageId);
     }
 
     private void writeVariants(Prim prim)
