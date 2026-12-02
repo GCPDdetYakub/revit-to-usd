@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd; ElementId.Value is not available before Revit 2024; separate prototypes for mirrored instances; every export is written to its own folder
+// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd; ElementId.Value is not available before Revit 2024; separate prototypes for mirrored instances; every export is written to its own folder; RVT Links category by BuiltInCategory
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Mechanical;
@@ -576,7 +576,7 @@ internal static class ExportManager
         {
             Scope instances = null;
             Scope category = null;
-            if (element.Category.Name == "RVT Links")
+            if (element.Category.GetBuiltInCategory() == BuiltInCategory.OST_RvtLinks)
             {
                 return ExportManager.GetPrim(element.Document.Title, element.Id.GetValue());
             }
@@ -888,6 +888,12 @@ internal static class ExportManager
             }
         }
         return isCylinder;
+    }
+
+    // Category.BuiltInCategory is not available before Revit 2023; Category.Name is localized
+    public static BuiltInCategory GetBuiltInCategory(this Category category)
+    {
+        return (category != null) ? (BuiltInCategory)category.Id.GetValue() : BuiltInCategory.INVALID;
     }
 
     public static long GetValue(this ElementId id)
