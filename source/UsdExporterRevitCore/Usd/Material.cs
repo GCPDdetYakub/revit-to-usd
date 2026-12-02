@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures
+// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material
 //
 using System;
 using System.Collections.Generic;
@@ -58,6 +58,7 @@ internal class Material : Prim
         folderName = folderName.RemoveBadWindowsFilePathChars();
         folderName = (folderName.Length > 25) ? folderName.Substring(0, 25) : folderName;
         folderName = folderName.TrimEnd();
+        folderName += "_" + Id; // names are cut to 25 characters: without the id, materials with the same beginning share a folder
         TextureFolderAbsolute = stage.FolderPath.Replace("\\", "/");
         if (!TextureFolderAbsolute.EndsWith("/")) // NOSONAR
             TextureFolderAbsolute += "/";

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: no color fill schemes in Revit 2021 (ColorFillScheme is not public in its API)
+// Modified by GCPD, 2026: no color fill schemes in Revit 2021 (ColorFillScheme is not public in its API); unique texture folder per material
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Visual;
@@ -238,6 +238,7 @@ internal static class MaterialManager
         materialFolderName = materialFolderName.RemoveBadWindowsFilePathChars(); // do SUBSTRING!
         materialFolderName = (materialFolderName.Length > 25) ? materialFolderName.Substring(0, 25) : materialFolderName;
         materialFolderName = materialFolderName.TrimEnd();
+        materialFolderName += "_" + source.Id; // same folder name as in the Material constructor
 
         string fromStageFolder = fromStage.FolderPath + "/" + ExportManager.Settings.Options.MaterialFolderName + "/";
         string toStageFolder = toStage.FolderPath + "/" + ExportManager.Settings.Options.MaterialFolderName + "/";
@@ -249,7 +250,7 @@ internal static class MaterialManager
         {
             // Populate 'files' with required textures that we want to copyto the target folder
             string folderPath = Path.GetDirectoryName(file.Key);
-            if (folderPath.Contains(materialFolderName))
+            if (Path.GetFileName(folderPath) == materialFolderName)
             {
                 files.Add(file.Key.Replace(fromStageFolder, toStageFolder), file.Value);
             }
