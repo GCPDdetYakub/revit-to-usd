@@ -6,7 +6,7 @@
 #   python check_usd.py <file.usd[c]> [--usdchecker PATH] [--dlls DIR] [--keep]
 #
 # usdchecker.exe cannot open paths with non-ASCII characters, so the file is copied together with the
-# neighbouring Looks.usd[c], Looks\ and Families\ into a temporary ASCII folder (%TEMP%\rtu_check_<pid>),
+# neighbouring Looks.usd[c] and the Looks, Families, Links, IES and Drawings folders into a temporary ASCII folder (%TEMP%\rtu_check_<pid>),
 # checked there and the folder is removed (--keep leaves it).
 # Messages are split into:
 #   expected  MDL shaders and modules (sourceType 'mdl' not in the Sdr registry, OmniPBR.mdl/OmniGlass.mdl
@@ -61,7 +61,7 @@ def main(argv):
         for extra in ("Looks.usd", "Looks.usdc", "Looks.usda"):
             if os.path.isfile(os.path.join(folder, extra)):
                 shutil.copy2(os.path.join(folder, extra), os.path.join(work, extra))
-        for sub in ("Looks", "Families"):
+        for sub in ("Looks", "Families", "Links", "IES", "Drawings"):
             if os.path.isdir(os.path.join(folder, sub)):
                 shutil.copytree(os.path.join(folder, sub), os.path.join(work, sub))
 

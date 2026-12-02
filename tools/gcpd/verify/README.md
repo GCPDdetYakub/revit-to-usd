@@ -56,7 +56,7 @@ Export settings: **Coordinate System = Internal Origin** (the log holds internal
   material ids of the family).
 - `check_usd.py` — USD standard check with `usdchecker` (OpenUSD validators) from
   `_build\target-deps\usd\release\bin`. `usdchecker.exe` cannot open non-ASCII paths, so the file is copied with
-  `Looks.usd[c]`, `Looks\` and `Families\` into `%TEMP%\rtu_check_<pid>` (removed afterwards, `--keep` leaves it).
+  `Looks.usd[c]` and the `Looks`, `Families`, `Links`, `IES` and `Drawings` folders into `%TEMP%\rtu_check_<pid>` (removed afterwards, `--keep` leaves it).
   Messages about MDL (`MissingSourceTypeInRegistry` for sourceType `mdl`, unresolvable `OmniPBR.mdl` /
   `OmniGlass.mdl`) are listed as expected; everything else is an error. Runtime DLLs (tbb, python) are taken from
   the first `_build\gcpd-plugins\<variant>\RevitToUsd` (`--dlls DIR` to override). Any Python 3, no `pxr` needed.
