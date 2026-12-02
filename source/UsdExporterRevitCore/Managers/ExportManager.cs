@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd; ElementId.Value is not available before Revit 2024; separate prototypes for mirrored instances
+// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd; ElementId.Value is not available before Revit 2024; separate prototypes for mirrored instances; every export is written to its own folder
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Mechanical;
@@ -61,14 +61,23 @@ internal static class ExportManager
         }
     }
 
-    public static void Initialize(Document doc, UsdExporterRevitSettings settings)
+    // Every export gets its own folder (<folder>/<name>/<name>.usdc): Looks, Families etc. have fixed names, and exports
+    // written to one folder would overwrite them. A folder that already has the name of the export is used as is.
+    private static string getExportFolder(string folder, string fileName)
+    {
+        folder = folder.TrimEnd('/', '\\');
+        string last = folder.Substring(folder.LastIndexOfAny(new char[] { '/', '\\' }) + 1);
+        return last.Equals(fileName, StringComparison.OrdinalIgnoreCase) ? folder : folder + "/" + fileName;
+    }
+
+    public static void Initialize(Document doc, UsdExporterRevitSettings settings, bool ownFolder = true)
     {
         usd.exporter.revit.core.startup();
         usd.exporter.revit.core.startupLog();
         Settings = settings;
         references.Clear();
 
-        OutputFolder = settings.File.OutputFolder;
+        OutputFolder = ownFolder ? getExportFolder(settings.File.OutputFolder, settings.File.FileName) : settings.File.OutputFolder;
         OutputExtension = settings.File.Extension;
         usdzOutputPath = string.Empty;
         usdzStagingFolder = string.Empty;

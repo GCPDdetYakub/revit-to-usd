@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: Revit 2021-2023 support; OpenOptions.IgnoreExtensibleStorageSchemaConflict is not available in Revit 2021; Revit 2027 support
+// Modified by GCPD, 2026: Revit 2021-2023 support; OpenOptions.IgnoreExtensibleStorageSchemaConflict is not available in Revit 2021; Revit 2027 support; every export is written to its own folder
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
@@ -53,12 +53,12 @@ public static class Exporter
         return false;
     }
 
-    public static Result ExportView(UIApplication app, View3D view, UsdExporterRevitSettings settings)
+    public static Result ExportView(UIApplication app, View3D view, UsdExporterRevitSettings settings, bool ownFolder = true)
     {
         bool temporaryViewSettings = false;
         try
         {
-            return ExportViewCore(app, view, settings, ref temporaryViewSettings);
+            return ExportViewCore(app, view, settings, ownFolder, ref temporaryViewSettings);
         }
         catch
         {
@@ -82,7 +82,7 @@ public static class Exporter
         }
     }
 
-    private static Result ExportViewCore(UIApplication app, View3D view, UsdExporterRevitSettings settings, ref bool temporaryViewSettings)
+    private static Result ExportViewCore(UIApplication app, View3D view, UsdExporterRevitSettings settings, bool ownFolder, ref bool temporaryViewSettings)
     {
         var perfTotalTimer = System.Diagnostics.Stopwatch.StartNew();
 
@@ -103,7 +103,7 @@ public static class Exporter
             return Result.Cancelled;
         var initializationTimer = Stopwatch.StartNew();
         usd.exporter.revit.log.info("Export initialization started");
-        ExportManager.Initialize(doc, settings);
+        ExportManager.Initialize(doc, settings, ownFolder);
         usd.exporter.revit.log.info($"Export initialization completed in {initializationTimer.ElapsedMilliseconds} ms");
         if (HandledCancelled())
             return Result.Cancelled;
@@ -523,7 +523,7 @@ public static class Exporter
                             update.DisplayMessage = "Begin Export View";
                             UpdateProgress(update);
 
-                            Exporter.ExportView(app, view, settings);
+                            Exporter.ExportView(app, view, settings, false); // batch export already makes a folder per model and view
                         }
                     }
                     else

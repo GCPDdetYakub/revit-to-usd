@@ -1,4 +1,4 @@
-<!-- Modified by GCPD, 2026: added fork notice, marked NVIDIA support and release links as referring to the original project, updated log path; Revit 2021 limitation; installation of build variants; download section and warning about installing next to the NVIDIA plugin -->
+<!-- Modified by GCPD, 2026: added fork notice, marked NVIDIA support and release links as referring to the original project, updated log path; Revit 2021 limitation; installation of build variants; export folder layout; download section and warning about installing next to the NVIDIA plugin -->
 # Revit to USD (fork of NVIDIA usd-exporter-revit)
 
 **Revit to USD** is a fork of [NVIDIA usd-exporter-revit](https://github.com/NVIDIA-Omniverse/usd-exporter-revit), maintained by GCPD at [github.com/GCPDdetYakub/revit-to-usd](https://github.com/GCPDdetYakub/revit-to-usd). It is not an NVIDIA product and is not supported by NVIDIA.
@@ -36,6 +36,7 @@ Differences from the original:
 - Fixed handling of non-ASCII (e.g. Cyrillic) names and paths without switching the Revit process locale to UTF-8, which crashed Revit on Russian Windows when creating projects from templates with Cyrillic lookup tables.
 - Renamed user-facing parts so the fork does not overwrite the original's add-in file, settings or logs: ribbon tab "Revit to USD", own add-in ID, settings and output under `Documents\RevitToUsd`, logs under `%USERPROFILE%\.revit_to_usd`.
 - Builds are not signed by NVIDIA, so the Authenticode check of the original is disabled.
+- Every export is written to its own folder: `<output folder>/<name>/<name>.usdc` with `Looks.usdc`, `Looks`, `Families`, `Links`, `Drawings` and `IES` next to it. Exports no longer overwrite each other's materials and families. Move or copy the **whole folder**: the files refer to each other with relative paths. If the output folder already has the name of the export, it is used as is. A `.usdz` export is still a single file.
 
 Known limitations:
 
