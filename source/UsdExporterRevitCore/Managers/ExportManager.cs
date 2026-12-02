@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd; ElementId.Value is not available before Revit 2024; separate prototypes for mirrored instances; every export is written to its own folder; categories by BuiltInCategory (names are localized)
+// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd; ElementId.Value is not available before Revit 2024; separate prototypes for mirrored instances; every export is written to its own folder; categories by BuiltInCategory (names are localized); family prototypes of links
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Mechanical;
@@ -413,13 +413,14 @@ internal static class ExportManager
                             }
                             else
                             {
-                                foreach (ClassPrim c in classes)
+                                // elementId is the family id here, as in the main stage
+                                if (classes.Count == 1)
                                 {
-                                    string optionName;
-                                    if (c.Family.VariantSet.HasOption(elementId, mats, out optionName, mirrored))
-                                    {
-                                        _class = c;
-                                    }
+                                    _class = classes.First();
+                                }
+                                else
+                                {
+                                    usd.exporter.revit.log.warning($"multiple classes found for Family {elementId}");
                                 }
                             }
                         }
