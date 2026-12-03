@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps; direction of the texture rotation; color list, roughness and relief of solid glass; color list of glazing
+// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps; direction of the texture rotation; color list, roughness and relief of solid glass; color list of glazing; color list, transparency and gloss of water
 //
 using System;
 using System.Collections.Generic;
@@ -862,9 +862,18 @@ internal class Material : Prim
         readNormal(asset, Ceramic.CeramicPatternMap, getFloat(asset, Ceramic.CeramicPatternAmount));
         surface.Roughness = fromList(getEnumOrIntValue(asset, Ceramic.CeramicApplication), 0.1f, 0.5f, 0.9f); // glossy, satin, matte
     }
+    // Colors of the list of the water asset: tropical, algae, murky, reflecting pool, river, lake, ocean (PreviewColor.xml of the Autodesk library)
+    private static readonly double[][] waterColors =
+    {
+        new[] { 0.200, 0.920, 0.770 }, new[] { 0.412, 0.490, 0.270 }, new[] { 0.486, 0.298, 0.078 }, new[] { 0.059, 0.071, 0.007 },
+        new[] { 0.773, 0.773, 0.675 }, new[] { 0.098, 0.137, 0.019 }, new[] { 0.141, 0.357, 0.314 }
+    };
     private void getWaterAttributes(Asset asset)
     {
-        surface.Color = getColor(asset, Water.WaterTintColor);
+        // a swimming pool has no color list, Revit shows it with the first color
+        surface.Color = getEnumOrIntValue(asset, Water.WaterType) == 0
+            ? toLinear(waterColors[0][0], waterColors[0][1], waterColors[0][2])
+            : getListColor(asset, Water.WaterTintEnable, waterColors, Water.WaterTintColor);
         float? normalAmount = getFloat(asset, Water.WaterBumpAmount);
         switch (getEnumOrIntValue(asset, Water.WaterType))
         {
@@ -887,7 +896,9 @@ internal class Material : Prim
                 break;
         }
         surface.NormalAmount = (surface.NormalMap == null) ? null : normalAmount;
-        surface.Opacity = 0.25f;
+        // transparency and glossiness of the Autodesk material, water has no such properties
+        surface.Opacity = 0.4f;
+        surface.Roughness = 0.05f;
     }
     private void getMetallicPaintAttributes(Asset asset)
     {
