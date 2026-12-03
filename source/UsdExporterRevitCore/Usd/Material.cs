@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps; direction of the texture rotation; color list, roughness and relief of solid glass
+// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps; direction of the texture rotation; color list, roughness and relief of solid glass; color list of glazing
 //
 using System;
 using System.Collections.Generic;
@@ -846,7 +846,8 @@ internal class Material : Prim
     }
     private void getGlazingAttributes(Asset asset)
     {
-        readGlass(asset, Glazing.GlazingTransmittanceMap);
+        surface.Glass = true;
+        surface.Color = getListColor(asset, Glazing.GlazingTransmittanceColor, glassColors, Glazing.GlazingTransmittanceMap);
         float? reflectance = getFloat(asset, Glazing.GlazingReflectance);
         if (reflectance.HasValue)
         {
