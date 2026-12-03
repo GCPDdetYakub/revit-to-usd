@@ -491,6 +491,20 @@ internal static class ExportManager
         return prim;
     }
 
+    // Outside diameter of a round pipe, duct or conduit in feet, 0 when the element has none
+    private static double getDiameter(Element element)
+    {
+        foreach (BuiltInParameter id in new BuiltInParameter[] { BuiltInParameter.RBS_PIPE_OUTER_DIAMETER, BuiltInParameter.RBS_CONDUIT_OUTER_DIAM_PARAM, BuiltInParameter.RBS_CURVE_DIAMETER_PARAM })
+        {
+            Parameter parameter = element.get_Parameter(id);
+            if (parameter != null && parameter.StorageType == StorageType.Double && parameter.AsDouble() > 0)
+            {
+                return parameter.AsDouble();
+            }
+        }
+        return 0;
+    }
+
     private static Xform createXform(Element element, Prim parent)
     {
         Xform xform = null;
@@ -509,39 +523,18 @@ internal static class ExportManager
         }
         if (ExportManager.IsCylinder(element))
         {
-            Location location = element.Location;
-            if (location is LocationCurve)
-            {
-                LocationCurve lc = (LocationCurve)location;
-                Curve curve = lc.Curve;
-                if (curve is Line)
-                {
-                    Line line = (Line)curve;
-                    XYZ start = line.GetEndPoint(0);
-                    XYZ end = line.GetEndPoint(1);
-                    double radius = 1.0;
-                    switch (element.Category.GetBuiltInCategory())
-                    {
-                        case BuiltInCategory.OST_Conduit:
-                            Parameter outerDiameter = element.get_Parameter(BuiltInParameter.RBS_CONDUIT_OUTER_DIAM_PARAM);
-                            radius = outerDiameter.AsDouble() / 2.0;
-                            break;
-                        default:
-                            Parameter p = element.get_Parameter(BuiltInParameter.RBS_PIPE_OUTER_DIAMETER) ?? element.get_Parameter(BuiltInParameter.RBS_CURVE_DIAMETER_PARAM);
-                            radius = p.AsDouble() / 2.0;
-                            break;
-                    }
-                    Cylinder cylinder = new Cylinder(
-                        xform.StageId,
-                        "Cylinder",
-                        xform,
-                        new usd.exporter.revit.GfVec3f((float)start.X, (float)start.Y, (float)start.Z),
-                        new usd.exporter.revit.GfVec3f((float)end.X, (float)end.Y, (float)end.Z),
-                        radius
-                    ); // material is picked up
-                       // during revit export
-                }
-            }
+            // IsCylinder checks that the element has a line and a diameter
+            Curve line = ((LocationCurve)element.Location).Curve;
+            XYZ start = line.GetEndPoint(0);
+            XYZ end = line.GetEndPoint(1);
+            new Cylinder( // NOSONAR
+                xform.StageId,
+                "Cylinder",
+                xform,
+                new usd.exporter.revit.GfVec3f((float)start.X, (float)start.Y, (float)start.Z),
+                new usd.exporter.revit.GfVec3f((float)end.X, (float)end.Y, (float)end.Z),
+                getDiameter(element) / 2.0
+            ); // material is picked up during revit export
         }
         return xform;
     }
@@ -706,9 +699,9 @@ internal static class ExportManager
                 switch (category)
                 {
                     case BuiltInCategory.OST_PipeCurves:
-                        return isLineBased(element);
+                        return isLineBased(element) && getDiameter(element) > 0;
                     case BuiltInCategory.OST_Conduit:
-                        return isLineBased(element);
+                        return isLineBased(element) && getDiameter(element) > 0;
                     case BuiltInCategory.OST_DuctCurves:
                         ElementId typeId = element.GetTypeId();
                         Element e = element.Document.GetElement(typeId);
@@ -717,7 +710,7 @@ internal static class ExportManager
                             DuctType ductType = e as DuctType;
                             if (ductType.Shape == ConnectorProfileType.Round)
                             {
-                                return isLineBased(element);
+                                return isLineBased(element) && getDiameter(element) > 0;
                             }
                         }
                         break;
