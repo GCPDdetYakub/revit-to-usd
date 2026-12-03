@@ -45,8 +45,6 @@ public static class Exporter
         if (IsCancelled())
         {
             ExportManager.CleanupStages(true);
-            // Reset section box flag when cancelling
-            ExportManager.IsSectionBoxActive = false;
             usd.exporter.revit.log.info("Export cancelled by user");
             return true;
         }
@@ -70,7 +68,6 @@ public static class Exporter
             {
                 usd.exporter.revit.log.warning($"Failed to clean up export artifacts: {cleanupException.Message}");
             }
-            ExportManager.IsSectionBoxActive = false;
             throw;
         }
         finally
@@ -107,10 +104,6 @@ public static class Exporter
         usd.exporter.revit.log.info($"Export initialization completed in {initializationTimer.ElapsedMilliseconds} ms");
         if (HandledCancelled())
             return Result.Cancelled;
-
-        // Store section box state for use during export
-        // This helps prevent duplicate meshes when using Instance Families with Section Box cropping
-        ExportManager.IsSectionBoxActive = view.IsSectionBoxActive;
 
         if (ExportManager.Settings.AnyViewManipulations())
         {
@@ -290,8 +283,6 @@ public static class Exporter
         update.DisplayMessage = "Complete";
         UpdateProgress(update);
 
-        // Reset section box flag for next export
-        ExportManager.IsSectionBoxActive = false;
 
         perfTotalTimer.Stop();
         usd.exporter.revit.log.info($"[PERF] Exporter.TotalExportTime | Duration: {perfTotalTimer.ElapsedMilliseconds} ms | ViewName: {view.Name}, DocumentTitle: {doc.Title}, ElementCount: {elements.Count}");

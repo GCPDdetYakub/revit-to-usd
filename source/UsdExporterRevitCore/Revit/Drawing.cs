@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: no material area in MeshData
 //
 using System;
 using System.Collections.Generic;
@@ -186,7 +187,7 @@ internal class Drawing
                         MaterialManager.CacheMaterial(looks.StageId, view.Id.GetValue(), mat);
                         string toPath = ExportManager.OutputFolder + "/Drawings/" + file.Name;
                         MaterialManager.AddTexture(toPath, file.FullName);
-                        MeshData data = new MeshData(points.ToList(), new List<XYZ>(), uvs, faceVertexIndices, faceVertexCount, view.Id.GetValue(), 20.0);
+                        MeshData data = new MeshData(points.ToList(), new List<XYZ>(), uvs, faceVertexIndices, faceVertexCount, view.Id.GetValue());
                         Mesh mesh = new Mesh(xform.StageId, view.Name, xform, data);
                         MaterialManager.UseMaterial(ExportManager.MaterialStage.Id, view.Id.GetValue());
                     }

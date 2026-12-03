@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: material binding shared with Cylinder
+// Modified by GCPD, 2026: material binding shared with Cylinder; comparison of shapes instead of material areas
 //
 using System;
 using System.Collections.Generic;
@@ -83,9 +83,11 @@ internal class MeshData
     public List<int> FaceVertexIndices;
     public List<int> FaceVertexCount;
     public long MaterialId;
-    public double MaterialArea;
 
-    public MeshData(List<XYZ> points, List<XYZ> normals, List<UV> uvs, List<int> faceVertexIndices, List<int> faceVertexCount, long materialId, double materialArea)
+    // points closer than this are the same point: 0.5 mm in feet
+    private const double Tolerance = 0.5 / 304.8;
+
+    public MeshData(List<XYZ> points, List<XYZ> normals, List<UV> uvs, List<int> faceVertexIndices, List<int> faceVertexCount, long materialId)
     {
         Points = points;
         Normals = normals;
@@ -93,7 +95,30 @@ internal class MeshData
         FaceVertexIndices = faceVertexIndices;
         FaceVertexCount = faceVertexCount;
         MaterialId = materialId;
-        MaterialArea = materialArea;
+    }
+
+    // The same shape: the same triangles and the same points within the tolerance.
+    // Revit exports the geometry of one type in the same order for all its instances.
+    private bool sameShape(MeshData other)
+    {
+        if (Points.Count != other.Points.Count || !FaceVertexIndices.SequenceEqual(other.FaceVertexIndices))
+        {
+            return false;
+        }
+        for (int i = 0; i < Points.Count; i++)
+        {
+            if (Points[i].DistanceTo(other.Points[i]) > Tolerance)
+            {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // The same materials and the same shape of every material
+    public static bool SameShape(List<MeshData> first, List<MeshData> second)
+    {
+        return first.Count == second.Count && first.All(a => second.Any(b => b.MaterialId == a.MaterialId && a.sameShape(b)));
     }
 
     public void Add(MeshData data)
@@ -155,7 +180,6 @@ internal class MeshData
         string closure = "}\n";
 
         output += "Material: " + MaterialId + "\t";
-        output += "Area: " + MaterialArea + "\t";
         output += "Points: " + Points.Count + "\t";
         output += "Normals: " + Normals.Count + "\t";
         output += "UVs: " + UVs.Count + "\t";

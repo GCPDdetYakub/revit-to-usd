@@ -182,11 +182,11 @@ internal static class SpatialElements
                         transformBox = SolidUtils.CreateTransformed(transformBox, t.Inverse);
                     }
                     // get the spatial element geometry contained within the section box
-                    data = ExportManager.GetSolidMeshData(BooleanOperationsUtils.ExecuteBooleanOperation(results.GetGeometry(), transformBox, BooleanOperationsType.Intersect), matId, e.Area);
+                    data = ExportManager.GetSolidMeshData(BooleanOperationsUtils.ExecuteBooleanOperation(results.GetGeometry(), transformBox, BooleanOperationsType.Intersect), matId);
                 }
                 else
                 {
-                    data = ExportManager.GetSolidMeshData(results.GetGeometry(), matId, e.Area);
+                    data = ExportManager.GetSolidMeshData(results.GetGeometry(), matId);
                 }
 
                 if (data.Count > 0)

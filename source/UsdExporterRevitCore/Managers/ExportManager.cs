@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd; ElementId.Value is not available before Revit 2024; separate prototypes for mirrored instances; every export is written to its own folder; categories by BuiltInCategory (names are localized); family prototypes of links; outside diameter of pipes; phase filter parameter by id; one path for the main model and links: elements by stage, prototypes and families of any link
+// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd; ElementId.Value is not available before Revit 2024; prototypes are found by the shape of the geometry; every export is written to its own folder; categories by BuiltInCategory (names are localized); family prototypes of links; outside diameter of pipes; phase filter parameter by id; one path for the main model and links: elements by stage, prototypes and families of any link
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Mechanical;
@@ -45,9 +45,6 @@ internal static class ExportManager
     public static readonly List<BuiltInCategory> DoNotInstanceCategories = new List<BuiltInCategory>() { BuiltInCategory.OST_CurtainWallMullions, BuiltInCategory.OST_CurtainWallPanels, BuiltInCategory.OST_Parking };
 
     public static string OvTempFolder = string.Empty;
-
-    // Flag to indicate if section box is active during export
-    public static bool IsSectionBoxActive = false;
 
     /// <summary>
     /// Clean up all stages by evicting them from the USD stage cache.
@@ -253,49 +250,17 @@ internal static class ExportManager
         return stage;
     }
 
-    public static ClassPrim TryGetClass(long stageId, long elementId, Dictionary<long, double> mats, bool? mirrored = null)
+    // Prototype of a family type with this geometry. Revit exports reflected and cut geometry as it is,
+    // so instances of one type may have different shapes: each shape has its own prototype.
+    public static ClassPrim TryGetClass(long stageId, long typeId, List<MeshData> meshData)
     {
-#if DEBUG && EXPORT_MANAGER
-        usd.exporter.revit.log.info($"Getting Class in stage {stageId} for type {elementId}");
-        foreach (KeyValuePair<long, double> m in mats)
-        {
-            usd.exporter.revit.log.info($"input mat--> id: {m.Key}, area: {m.Value}");
-        }
-#endif
-        ClassPrim _class = null;
-        List<ClassPrim> classes = GetStage(stageId).ClassPrims.Where(cp => cp.FamilyTypeId == elementId).ToList();
-        if (Settings.Options.FamilyInstanceStyle == FamilyInstancingStyle.InternalClasses)
-        {
-            foreach (ClassPrim c in classes)
-            {
-                if (mirrored.HasValue && c.Mirrored != mirrored.Value)
-                {
-                    continue;
-                }
-                List<Mesh> meshes = c.Instance.Children.OfType<Mesh>().ToList();
-                // When section box is active, skip material area comparison because cropping
-                // can cause the same family type to have different material areas
-                int missing = mats.Count(mat => !meshes.Any(m => m.MeshData.MaterialId == mat.Key && (IsSectionBoxActive || m.MeshData.MaterialArea.Equals(mat.Value))));
-                if (missing == 0 || mats.Count == 0 || meshes.Count + missing == mats.Count)
-                {
-                    _class = c;
-                }
-            }
-        }
-        else if (classes.Count == 1)
-        {
-            // elementId is the family id here
-            _class = classes.First();
-        }
-        else if (classes.Count > 1)
-        {
-            usd.exporter.revit.log.warning($"multiple classes found for Family {elementId}");
-        }
-#if DEBUG && EXPORT_MANAGER
-        string nullString = (_class == null) ? "NULL, match not found" : $"at path {_class.Path}";
-        usd.exporter.revit.log.info($"return class " + nullString);
-#endif
-        return _class;
+        return GetStage(stageId).ClassPrims.FirstOrDefault(c => c.FamilyTypeId == typeId && MeshData.SameShape(meshData, c.Instance.Children.OfType<Mesh>().Select(m => m.MeshData).ToList()));
+    }
+
+    // Prototype of a family (external assets: the shapes of its types are variants)
+    public static ClassPrim TryGetFamilyClass(long stageId, long familyId)
+    {
+        return GetStage(stageId).ClassPrims.FirstOrDefault(c => c.FamilyTypeId == familyId);
     }
 
     public static Family TryGetFamily(long stageId, long elementId)
@@ -539,7 +504,7 @@ internal static class ExportManager
         return xform;
     }
 
-    public static List<MeshData> GetSolidMeshData(Solid solid, long materialId, double area, Transform t = null)
+    public static List<MeshData> GetSolidMeshData(Solid solid, long materialId, Transform t = null)
     {
         List<MeshData> data = new List<MeshData>();
         foreach (Face face in solid.Faces)
@@ -547,13 +512,13 @@ internal static class ExportManager
             Autodesk.Revit.DB.Mesh m = face.Triangulate();
             if (m != null)
             {
-                data.Add(GetMeshData(m, materialId, area, t));
+                data.Add(GetMeshData(m, materialId, t));
             }
         }
         return data;
     }
 
-    public static MeshData GetMeshData(Autodesk.Revit.DB.Mesh mesh, long materialId, double area, Transform t = null)
+    public static MeshData GetMeshData(Autodesk.Revit.DB.Mesh mesh, long materialId, Transform t = null)
     {
         MeshData data = null;
         if (mesh != null)
@@ -590,7 +555,7 @@ internal static class ExportManager
                 primvars_st.Add(UV.Zero);
                 faceVertexCounts.Add(3);
             }
-            data = new MeshData(points, normals, primvars_st, faceVertexIndices, faceVertexCounts, materialId, area);
+            data = new MeshData(points, normals, primvars_st, faceVertexIndices, faceVertexCounts, materialId);
         }
         return data;
     }

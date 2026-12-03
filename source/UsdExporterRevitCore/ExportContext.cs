@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms; separate prototypes for mirrored instances; skipped and nested links restore the state of their parent; categories by BuiltInCategory; one path for the main model and links, nested links at any depth; color of elements without a material
+// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms; prototypes are found by the shape of the geometry; skipped and nested links restore the state of their parent; categories by BuiltInCategory; one path for the main model and links, nested links at any depth; color of elements without a material
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Lighting;
@@ -18,7 +18,6 @@ internal class ExportContext : IExportContext, IDisposable
 {
     private Prim _prim = null;
     private Element _element = null;
-    private double _area = 0;
     private long _materialId = -1;
     private Stage _stage = null;
     private Document _doc = null;
@@ -31,7 +30,6 @@ internal class ExportContext : IExportContext, IDisposable
     private ProgressUpdate _progressUpdate = null;
     private readonly Stopwatch _elementTimer = new Stopwatch();
     private readonly Stopwatch _progressTimer = Stopwatch.StartNew();
-    private readonly Dictionary<long, double> _materialAreaCache = new Dictionary<long, double>();
 
     // flags for knowing if we are in a nested instance
     bool inInstance = false;
@@ -62,7 +60,6 @@ internal class ExportContext : IExportContext, IDisposable
     public RenderNodeAction OnElementBegin(ElementId elementId)
     {
         _elementTimer.Restart();
-        _materialAreaCache.Clear();
         _element = _doc.GetElement(elementId);
         if (_element == null)
         {
@@ -85,18 +82,6 @@ internal class ExportContext : IExportContext, IDisposable
             {
                 usd.exporter.revit.log.warning($"Arc curve is unsupported, skipping element {_element.Id.GetValue()}");
                 return RenderNodeAction.Skip;
-            }
-        }
-
-        var parameters = _element.GetParameters("Area");
-        _area = 0;
-        if (parameters.Count > 0)
-        {
-            // ensure parameter is a double before using it
-            Parameter areaParam = parameters[0];
-            if (areaParam.HasValue && areaParam.StorageType == StorageType.Double)
-            {
-                _area = areaParam.AsDouble();
             }
         }
 
@@ -161,17 +146,10 @@ internal class ExportContext : IExportContext, IDisposable
             else // do instancing
             {
                 List<MeshData> meshData = ec.GetPrototypeMeshData();
-                Dictionary<long, double> mats = meshData.ToDictionary(m => m.MaterialId, m => m.MaterialArea);
-
-                // Revit exports the geometry of a mirrored instance already reflected, so mirrored and
-                // non-mirrored instances of one type need separate prototypes (the instance's own flag;
-                // shared nested families have their own Mirrored).
-                bool mirrored = (_element as FamilyInstance)?.Mirrored ?? false;
-
                 // internal class workflow
                 if (ExportManager.Settings.Options.FamilyInstanceStyle == FamilyInstancingStyle.InternalClasses)
                 {
-                    ClassPrim classPrim = ExportManager.TryGetClass(ec.Prim.StageId, ec.TypeId, mats, mirrored);
+                    ClassPrim classPrim = ExportManager.TryGetClass(ec.Prim.StageId, ec.TypeId, meshData);
                     if (classPrim != null)
                     {
                         if (classPrim.Active)
@@ -194,7 +172,6 @@ internal class ExportContext : IExportContext, IDisposable
                             }
                         }
                         classPrim = new ClassPrim(_stage.Id, ec.TypeName + "_" + familyProto.Children.Count, familyProto, ec.TypeId, ClassHolding.InternalFamilyType);
-                        classPrim.Mirrored = mirrored;
 
                         foreach (MeshData m in meshData)
                         {
@@ -217,7 +194,7 @@ internal class ExportContext : IExportContext, IDisposable
                 }
                 else // external asset workflow
                 {
-                    ClassPrim classPrim = ExportManager.TryGetClass(_stage.Id, ec.Parts.First().FamilyId, mats);
+                    ClassPrim classPrim = ExportManager.TryGetFamilyClass(_stage.Id, ec.Parts.First().FamilyId);
                     Family family = ExportManager.TryGetFamily(_stage.Id, ec.Parts.First().FamilyId);
                     // construct the class if missing
                     if (classPrim == null)
@@ -245,10 +222,10 @@ internal class ExportContext : IExportContext, IDisposable
 
                     // construct the option if missing
                     string optionName;
-                    if (!classPrim.Family.VariantSet.HasOption(ec.TypeId, mats, out optionName, mirrored))
+                    if (!classPrim.Family.VariantSet.HasOption(ec.TypeId, meshData, out optionName))
                     {
                         // optionName = ec.Parts.First().SymbolName;
-                        VariantOption variant = classPrim.Family.AddVariantOption(ec.TypeId, ec.Parts.First().SymbolName, mirrored);
+                        VariantOption variant = classPrim.Family.AddVariantOption(ec.TypeId, ec.Parts.First().SymbolName);
                         optionName = variant.Name;
                         ec.Prim.VariantSet = classPrim.Family.VariantSet.Name;
                         ec.Prim.VariantOption = variant.Name;
@@ -682,27 +659,9 @@ internal class ExportContext : IExportContext, IDisposable
             normals.AddRange(node.GetNormals());
         }
 
-        long materialId = _materialId;
-        double area = 0;
-        if (materialId < 0)
-        {
-            area = _area; // if material is invalid, use element's area
-        }
-        else if (ExportManager.Settings.Options.InstanceFamilies)
-        {
-            // Material area is used only to decide whether family geometry is safe to
-            // instance. Revit's GetMaterialArea may regenerate geometry, so query it at
-            // most once per material for the current element.
-            if (!_materialAreaCache.TryGetValue(materialId, out area))
-            {
-                area = _element.GetMaterialArea(_materialId, false);
-                _materialAreaCache.Add(materialId, area);
-            }
-        }
-
         // There must be the same number of vertices and normals (normalsInterporation = vertex).
         // There must be the same number of vertices and uvs (uvsInterporation = vertex).
-        MeshData data = new MeshData(points, normals, primvars_st, faceVertexIndices, faceVertexCounts, materialId, area);
+        MeshData data = new MeshData(points, normals, primvars_st, faceVertexIndices, faceVertexCounts, _materialId);
 
         Part activePart = _ec.Last().GetActivePart();
         if (activePart == null)
@@ -764,7 +723,7 @@ internal class ExportContext : IExportContext, IDisposable
                                 Solid gSolid = (Solid)ig;
                                 if (gSolid.Id < 0)
                                 {
-                                    data.AddRange(ExportManager.GetSolidMeshData(gSolid, -1, 0, t));
+                                    data.AddRange(ExportManager.GetSolidMeshData(gSolid, -1, t));
                                 }
                             }
                             else if (ig is Autodesk.Revit.DB.Mesh)
@@ -772,7 +731,7 @@ internal class ExportContext : IExportContext, IDisposable
                                 Autodesk.Revit.DB.Mesh gMesh = (Autodesk.Revit.DB.Mesh)ig;
                                 if (gMesh.Id < 0)
                                 {
-                                    data.Add(ExportManager.GetMeshData(gMesh, -1, 0, t));
+                                    data.Add(ExportManager.GetMeshData(gMesh, -1, t));
                                 }
                             }
                         }
@@ -782,7 +741,7 @@ internal class ExportContext : IExportContext, IDisposable
                         Solid solid = (Solid)g;
                         if (solid.Id < 0)
                         {
-                            data.AddRange(ExportManager.GetSolidMeshData(solid, -1, 0, t));
+                            data.AddRange(ExportManager.GetSolidMeshData(solid, -1, t));
                         }
                     }
                     else if (g is Autodesk.Revit.DB.Mesh)
@@ -790,7 +749,7 @@ internal class ExportContext : IExportContext, IDisposable
                         Autodesk.Revit.DB.Mesh mesh = (Autodesk.Revit.DB.Mesh)g;
                         if (mesh.Id < 0)
                         {
-                            data.Add(ExportManager.GetMeshData(mesh, -1, 0, t));
+                            data.Add(ExportManager.GetMeshData(mesh, -1, t));
                         }
                     }
                 }

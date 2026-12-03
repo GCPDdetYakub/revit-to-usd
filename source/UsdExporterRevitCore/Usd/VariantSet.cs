@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: separate prototypes for mirrored instances
+// Modified by GCPD, 2026: options are found by the shape of the geometry
 //
 using System;
 using System.Collections.Generic;
@@ -22,48 +22,12 @@ internal class VariantSet : Prim
         Options = new List<VariantOption>();
     }
 
-    public bool HasOption(long typeId, Dictionary<long, double> materialAreas, out string optionName, bool? mirrored = null)
+    public bool HasOption(long typeId, List<MeshData> meshData, out string optionName)
     {
         optionName = string.Empty;
-
-        // Iterate without creating intermediate list
         foreach (VariantOption option in Options)
         {
-            if (option.RevitTypeId != typeId)
-                continue;
-            if (mirrored.HasValue && option.Mirrored != mirrored.Value)
-                continue;
-
-            Stage stage = ExportManager.GetStage(option.GeometryStageId);
-            List<Mesh> meshes = stage.Default.Children.Where(p => p is Mesh).Cast<Mesh>().ToList();
-            int missing = 0;
-
-            foreach (KeyValuePair<long, double> mat in materialAreas)
-            {
-                // When section box is active, skip material area comparison because cropping
-                // can cause the same family type to have different material areas
-                if (ExportManager.IsSectionBoxActive)
-                {
-                    if (!meshes.Any(m => m.MeshData.MaterialId == mat.Key))
-                    {
-                        missing++;
-                    }
-                }
-                else
-                {
-                    if (!meshes.Any(m => m.MeshData.MaterialId == mat.Key && m.MeshData.MaterialArea.Equals(mat.Value)))
-                    {
-                        missing++;
-                    }
-                }
-            }
-
-            if (missing == 0 || materialAreas.Count == 0)
-            {
-                optionName = option.Name;
-                return true;
-            }
-            else if (meshes.Count + missing == materialAreas.Count)
+            if (option.RevitTypeId == typeId && MeshData.SameShape(meshData, ExportManager.GetStage(option.GeometryStageId).Default.Children.OfType<Mesh>().Select(m => m.MeshData).ToList()))
             {
                 optionName = option.Name;
                 return true;
@@ -88,8 +52,6 @@ internal class VariantOption : Prim
     public List<MaterialOverride> MaterialBindings;
     public long GeometryStageId;
     public long RevitTypeId;
-    // Option holds the geometry of mirrored instances (Revit exports it already reflected).
-    public bool Mirrored;
 
     public VariantOption(long stageId, long revitTypeId, string name, Prim parent) : base(stageId, name, parent)
     {

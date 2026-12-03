@@ -1,6 +1,5 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: separate prototypes for mirrored instances
 //
 using Autodesk.Revit.DB;
 using System;
@@ -37,7 +36,7 @@ internal class Family
         VariantSet = new VariantSet(StageId, "FamilyType", stage.Default);
     }
 
-    public VariantOption AddVariantOption(long typeId, string name, bool mirrored = false)
+    public VariantOption AddVariantOption(long typeId, string name)
     {
         name = (name.Length > 25) ? name.Substring(0, 25) : name;
         name = name.TrimEnd();
@@ -47,7 +46,6 @@ internal class Family
         Stage geometryStage = new Stage(stage.FolderPath + "/Geometry", pathsafe, stage.Extension, name, true);
         option.ReferencePath = stage.GetRelativePathToStage(geometryStage);
         option.GeometryStageId = geometryStage.Id;
-        option.Mirrored = mirrored;
         VariantSet.Options.Add(option);
         Instance.ActivateBranch();
         return option;
