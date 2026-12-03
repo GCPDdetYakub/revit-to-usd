@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: ElementId.GetValue() for Revit 2021-2023; no color fill schemes in Revit 2021 (ColorFillScheme is not public in its API)
+// Modified by GCPD, 2026: ElementId.GetValue() for Revit 2021-2023; no color fill schemes in Revit 2021 (ColorFillScheme is not public in its API); color scheme parameter by id
 //
 using System;
 using System.Collections.Generic;
@@ -16,7 +16,7 @@ namespace UsdExporterRevitCore
 internal static class SpatialElements
 {
     private const string SpatialNamespace = "BIM:Spatial:";
-    private static string _schemeParam = string.Empty;
+    private static ElementId _schemeParam = ElementId.InvalidElementId;
 #if REV2021
     // Revit 2021: ColorFillScheme is not public, color fill schemes are not exported.
     private static object _scheme = null;
@@ -41,18 +41,16 @@ internal static class SpatialElements
             ElementId categoryId = new ElementId(category);
             List<ColorFillScheme> schemes = new FilteredElementCollector(doc).OfClass(typeof(ColorFillScheme)).Cast<ColorFillScheme>().Where(s => s.CategoryId == categoryId).ToList();
 
-            Dictionary<ColorFillScheme, string> schemeParameterMap = new Dictionary<ColorFillScheme, string>();
+            Dictionary<ColorFillScheme, ElementId> schemeParameterMap = new Dictionary<ColorFillScheme, ElementId>();
             foreach (ColorFillScheme scheme in schemes)
             {
-                string name = scheme.Name;
-                string param = (scheme.ParameterDefinition.GetValue() > 0) ? doc.GetElement(scheme.ParameterDefinition).Name : elements[0].get_Parameter((BuiltInParameter)scheme.ParameterDefinition.GetValue()).Definition.Name;
-                schemeParameterMap.Add(scheme, param);
+                schemeParameterMap.Add(scheme, scheme.ParameterDefinition);
             }
 
             string match = ExportManager.Settings.GetStringMatch(settingType, schemeParameterMap.Select(s => s.Key.Name).ToList());
             if (schemeParameterMap.Any(s => s.Key.Name == match))
             {
-                KeyValuePair<ColorFillScheme, string> kvp = schemeParameterMap.First(s => s.Key.Name == match);
+                KeyValuePair<ColorFillScheme, ElementId> kvp = schemeParameterMap.First(s => s.Key.Name == match);
                 _scheme = kvp.Key;
                 _schemeParam = kvp.Value;
                 return;
@@ -60,7 +58,7 @@ internal static class SpatialElements
         }
 #endif
         _scheme = null;
-        _schemeParam = string.Empty;
+        _schemeParam = ElementId.InvalidElementId;
     }
 
     public static void ExportSpatialElements<T>(Document doc, Prim rootPrim, View3D view, RevitLinkInstance linkInstance = null)
@@ -168,12 +166,12 @@ internal static class SpatialElements
                 long matId = -1;
                 Mesh mesh = null;
                 string parameterValue = string.Empty;
-                if (!string.IsNullOrEmpty(_schemeParam))
+                if (_schemeParam != ElementId.InvalidElementId)
                 {
-                    var parameters = e.GetParameters(_schemeParam);
-                    if (parameters.Count > 0)
+                    Parameter parameter = e.Parameters.Cast<Parameter>().FirstOrDefault(p => p.Id == _schemeParam);
+                    if (parameter != null)
                     {
-                        parameterValue = parameters[0].AsValueString() ?? string.Empty;
+                        parameterValue = parameter.AsValueString() ?? string.Empty;
                     }
                 }
                 if (schemeMaterials.TryGetValue(parameterValue, out Material outMat))
