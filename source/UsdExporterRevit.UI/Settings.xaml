@@ -108,7 +108,7 @@
                     </ComboBox>
                     <CheckBox x:Name="cb_instance" Content="Instance Families" HorizontalAlignment="Left" Margin="15,235,0,0" VerticalAlignment="Top" Width="126" Grid.Column="1" Grid.ColumnSpan="3" Checked="cb_instance_Checked" Unchecked="cb_instance_Unchecked"/>
                     <ComboBox x:Name="combo_instancing" Margin="15,235,20,0" Grid.Column="2" Height="20" VerticalAlignment="Top" SelectionChanged="combo_instancing_SelectionChanged"/>
-                    <Label x:Name="label_cs" Content="Coorindate System" HorizontalAlignment="Left" Margin="30,260,0,0" VerticalAlignment="Top" Width="139" Grid.Column="1" Grid.ColumnSpan="1"/>
+                    <Label x:Name="label_cs" Content="Coordinate System" HorizontalAlignment="Left" Margin="30,260,0,0" VerticalAlignment="Top" Width="139" Grid.Column="1" Grid.ColumnSpan="1"/>
                     <ComboBox x:Name="combo_coordinates" Margin="15,265,20,0" SelectionChanged="combo_coordinates_SelectionChanged" Grid.Column="2" Height="20" VerticalAlignment="Top"/>
                 </Grid>
             </TabItem>
