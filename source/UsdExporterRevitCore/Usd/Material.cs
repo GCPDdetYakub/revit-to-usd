@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps; direction of the texture rotation
+// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps; direction of the texture rotation; color list, roughness and relief of solid glass
 //
 using System;
 using System.Collections.Generic;
@@ -361,6 +361,11 @@ internal class Material : Prim
             Attributes.PreviewOpacity = surface.Opacity;
             addMap(OmniGlass.GlassMap, surface.ColorMap);
             addMap(OmniGlass.RoughnessMap, surface.RoughnessMap);
+            addMap(OmniGlass.NormalMap, surface.NormalMap);
+            if (surface.NormalMap != null)
+            {
+                add(Attributes.Floats, OmniGlass.NormalAmount, surface.NormalAmount);
+            }
         }
         else
         {
@@ -656,6 +661,20 @@ internal class Material : Prim
         }
     }
 
+    // Colors of the lists of the glass assets: clear, green, gray, blue, blue-green, bronze (PreviewColor.xml of the Autodesk library)
+    private static readonly double[][] glassColors =
+    {
+        new[] { 0.858, 0.893, 0.879 }, new[] { 0.676, 0.797, 0.737 }, new[] { 0.451, 0.449, 0.472 },
+        new[] { 0.367, 0.514, 0.651 }, new[] { 0.654, 0.788, 0.772 }, new[] { 0.583, 0.516, 0.467 }
+    };
+
+    // Color chosen in a list; the last item of the list is the custom color
+    private usd.exporter.revit.GfVec3f? getListColor(Asset asset, string listName, double[][] colors, string customName)
+    {
+        int index = getEnumOrIntValue(asset, listName);
+        return index >= 0 && index < colors.Length ? toLinear(colors[index][0], colors[index][1], colors[index][2]) : getColor(asset, customName);
+    }
+
     private void readGlass(Asset asset, string colorName)
     {
         surface.Glass = true;
@@ -816,9 +835,13 @@ internal class Material : Prim
     }
     private void getSolidGlassAttributes(Asset asset)
     {
-        readGlass(asset, SolidGlass.SolidglassTransmittanceCustomColor);
-        surface.RoughnessMap = getMap(asset, SolidGlass.SolidglassBumpMap, "roughness");
-        surface.Roughness = getFloat(asset, SolidGlass.SolidglassBumpAmount);
+        surface.Glass = true;
+        surface.Color = getListColor(asset, SolidGlass.SolidglassTransmittance, glassColors, SolidGlass.SolidglassTransmittanceCustomColor);
+        surface.Roughness = getFloat(asset, SolidGlass.SolidglassGlossiness);
+        if (getEnumOrIntValue(asset, SolidGlass.SolidglassBumpEnable) == 3) // none, rippled, wavy, custom
+        {
+            readNormal(asset, SolidGlass.SolidglassBumpMap, getFloat(asset, SolidGlass.SolidglassBumpAmount));
+        }
         surface.Ior = getFloat(asset, SolidGlass.SolidglassRefractionIor);
     }
     private void getGlazingAttributes(Asset asset)
@@ -1256,6 +1279,8 @@ internal static class OmniGlass
     public const string RoughnessAmount = "frosting_roughness";
     public const string RoughnessMapInfluence = "roughness_texture_influence";
     public const string RoughnessMap = "roughness_texture";
+    public const string NormalMap = "normal_map_texture";
+    public const string NormalAmount = "normal_map_strength";
     public const string Ior = "glass_ior";
     public const string OpacityAmount = "cutout_opacity";
     public const string ThinWalled = "thin_walled";
