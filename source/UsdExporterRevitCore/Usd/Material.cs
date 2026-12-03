@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material
+// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface
 //
 using System;
 using System.Collections.Generic;
@@ -733,9 +733,9 @@ internal class Material : Prim
     }
     private void getMirrorAttributes(Asset asset)
     {
-        surface.Glass = true;
-        surface.Ior = 0.0f;
-        surface.ReflectionColor = getColor(asset, Mirror.MirrorTintcolor);
+        surface.Color = getColor(asset, Mirror.MirrorTintcolor);
+        surface.Metallic = 1.0f;
+        surface.Roughness = 0.0f;
     }
     private void getConcreteAttributes(Asset asset)
     {
