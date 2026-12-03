@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: read UTF-8 strings from native core with stringutil.convertUTF8String; addTextureTransformToPreviewSurface
+// Modified by GCPD, 2026: read UTF-8 strings from native core with stringutil.convertUTF8String; addTextureTransformToPreviewSurface; scalePreviewTexture, setMaterialOpacity
 //
 
 using System;
@@ -221,7 +221,13 @@ public class core
     public static extern bool usd_exporter_revit_core_addOpacityTextureToPbrMaterial(long stage_id, byte[] material_path, byte[] texture_path);
 
     [DllImport("usd_exporter_revit", EntryPoint = "usd_exporter_revit_core_addTextureTransformToPreviewSurface", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
-    public static extern bool usd_exporter_revit_core_addTextureTransformToPreviewSurface(long stage_id, byte[] material_path, GfVec2f scale, float rotation, GfVec2f translation);
+    public static extern bool usd_exporter_revit_core_addTextureTransformToPreviewSurface(long stage_id, byte[] material_path, byte[] texture_name, GfVec2f scale, float rotation, GfVec2f translation);
+
+    [DllImport("usd_exporter_revit", EntryPoint = "usd_exporter_revit_core_scalePreviewTexture", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
+    public static extern bool usd_exporter_revit_core_scalePreviewTexture(long stage_id, byte[] material_path, byte[] texture_name, GfVec4f factor);
+
+    [DllImport("usd_exporter_revit", EntryPoint = "usd_exporter_revit_core_setMaterialOpacity", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
+    public static extern bool usd_exporter_revit_core_setMaterialOpacity(long stage_id, byte[] material_path, float opacity);
 
     [DllImport("usd_exporter_revit", EntryPoint = "usd_exporter_revit_core_defineOmniGlassMaterial", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
     public static extern IntPtr usd_exporter_revit_core_defineOmniGlassMaterial(long stage_id, byte[] prim_path, GfVec3f color, float indexOfRefraction, float roughness);
@@ -501,9 +507,19 @@ public class core
         return usd_exporter_revit_core_addOpacityTextureToPbrMaterial(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(texture_path));
     }
 
-    public static bool addTextureTransformToPreviewSurface(long stage_id, string material_path, GfVec2f scale, float rotation, GfVec2f translation)
+    public static bool addTextureTransformToPreviewSurface(long stage_id, string material_path, string texture_name, GfVec2f scale, float rotation, GfVec2f translation)
     {
-        return usd_exporter_revit_core_addTextureTransformToPreviewSurface(stage_id, Encoding.UTF8.GetBytes(material_path), scale, rotation, translation);
+        return usd_exporter_revit_core_addTextureTransformToPreviewSurface(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(texture_name), scale, rotation, translation);
+    }
+
+    public static bool scalePreviewTexture(long stage_id, string material_path, string texture_name, GfVec4f factor)
+    {
+        return usd_exporter_revit_core_scalePreviewTexture(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(texture_name), factor);
+    }
+
+    public static bool setMaterialOpacity(long stage_id, string material_path, float opacity)
+    {
+        return usd_exporter_revit_core_setMaterialOpacity(stage_id, Encoding.UTF8.GetBytes(material_path), opacity);
     }
 
     public static string defineOmniGlassMaterial(long stage_id, string prim_path, GfVec3f color, float indexOfRefraction = 1.491f, float roughness = 0.02f)

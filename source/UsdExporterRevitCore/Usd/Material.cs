@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material
+// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log
 //
 using System;
 using System.Collections.Generic;
@@ -154,6 +154,11 @@ internal class Material : Prim
             usd.exporter.revit.GfVec3f v3fs = new usd.exporter.revit.GfVec3f(pair.Value.x, pair.Value.y, pair.Value.z);
             Attributes.GfVec3fs.Add(pair.Key, v3fs);
         }
+        foreach (KeyValuePair<string, SurfaceMap> pair in material.Attributes.Transforms)
+        {
+            Attributes.Transforms.Add(pair.Key, pair.Value);
+        }
+        Attributes.PreviewOpacity = material.Attributes.PreviewOpacity;
         AssetPath = material.AssetPath;
         Module = material.Module;
     }
@@ -166,7 +171,7 @@ internal class Material : Prim
             if (this.AssetPath == OmniPBR.Path)
             {
                 usd.exporter.revit.GfVec3f color =
-                    Attributes.GfVec3fs.TryGetValue(OmniPBR.AlbedoColor, out usd.exporter.revit.GfVec3f albedoColor) ? albedoColor : usd.exporter.revit.core.sRgbToLinear(new usd.exporter.revit.GfVec3f(225f / 255f, 225f / 255f, 225f / 255f));
+                    Attributes.GfVec3fs.TryGetValue(OmniPBR.AlbedoColor, out usd.exporter.revit.GfVec3f albedoColor) ? albedoColor : defaultColor;
                 float opacity = Attributes.Floats.TryGetValue(OmniPBR.OpacityAmount, out float opacityAmount) ? opacityAmount : OmniPBR.DefaultOpacity;
                 opacity = clamp(opacity);
                 float roughness = Attributes.Floats.TryGetValue(OmniPBR.RoughnessAmount, out float roughnessAmount) ? roughnessAmount : OmniPBR.DefaultRoughness;
@@ -183,6 +188,10 @@ internal class Material : Prim
                 float roughness = Attributes.Floats.TryGetValue(OmniGlass.RoughnessAmount, out float roughnessAmount) ? roughnessAmount : OmniGlass.DefaultRoughness;
                 roughness = clamp(roughness);
                 usd.exporter.revit.core.defineOmniGlassMaterial(stageId, Path, color, ior, roughness);
+                if (Attributes.PreviewOpacity.HasValue)
+                {
+                    usd.exporter.revit.core.setMaterialOpacity(stageId, Path, clamp(Attributes.PreviewOpacity.Value));
+                }
             }
             else
             {
@@ -217,119 +226,204 @@ internal class Material : Prim
         return material;
     }
 
-    private bool isGlass()
-    {
-        string materialName = this.Name;
-        bool isGlass = false;
-        if (materialName.ToLower().Contains("glas") || materialName.ToLower().Contains("glaz")) // NOSONAR
-        {
-            isGlass = true;
-        }
-        return isGlass;
-    }
+    // Type of the appearance asset -> a property that only this type has, and the reader that fills the surface.
+    private static readonly List<(string Schema, string KeyProperty, Action<Material, Asset> Read)> schemas = new List<(string, string, Action<Material, Asset>)>() {
+        ("GenericSchema", Generic.GenericDiffuse, (m, a) => m.getGenericAttributes(a)),
+        ("PrismMetalSchema", AdvancedMetal.MetalF0, (m, a) => m.getPrismMetalAttributes(a)),
+        ("PrismLayeredSchema", AdvancedLayered.LayeredDiffuse, (m, a) => m.getPrismLayeredAttributes(a)),
+        ("PrismOpaqueSchema", AdvancedOpaque.OpaqueAlbedo, (m, a) => m.getPrismOpaqueAttributes(a)),
+        ("PrismTransparentSchema", AdvancedTransparent.TransparentColor, (m, a) => m.getPrismTransparentAttributes(a)),
+        ("PrismGlazingSchema", AdvancedGlazing.GlazingTransmissionColor, (m, a) => m.getPrismGlazingAttributes(a)),
+        ("MasonryCMUSchema", MasonryCMU.MasonryCMUColor, (m, a) => m.getMasonryCmuAttributes(a)),
+        ("MetalSchema", Metal.MetalColor, (m, a) => m.getMetalAttributes(a)),
+        ("MirrorSchema", Mirror.MirrorTintcolor, (m, a) => m.getMirrorAttributes(a)),
+        ("ConcreteSchema", Concrete.ConcreteColor, (m, a) => m.getConcreteAttributes(a)),
+        ("PlasticVinylSchema", PlasticVinyl.PlasticvinylColor, (m, a) => m.getPlasticVinylAttributes(a)),
+        ("StoneSchema", Stone.StoneColor, (m, a) => m.getStoneAttributes(a)),
+        ("WallPaintSchema", WallPaint.WallpaintColor, (m, a) => m.getWallPaintAttributes(a)),
+        ("HardwoodSchema", Hardwood.HardwoodColor, (m, a) => m.getHardwoodAttributes(a)),
+        ("SolidGlassSchema", SolidGlass.SolidglassTransmittanceCustomColor, (m, a) => m.getSolidGlassAttributes(a)),
+        ("GlazingSchema", Glazing.GlazingTransmittanceMap, (m, a) => m.getGlazingAttributes(a)),
+        ("CeramicSchema", Ceramic.CeramicColor, (m, a) => m.getCeramicAttributes(a)),
+        ("WaterSchema", Water.WaterTintColor, (m, a) => m.getWaterAttributes(a)),
+        ("MetallicPaintSchema", MetallicPaint.MetallicpaintBaseColor, (m, a) => m.getMetallicPaintAttributes(a)),
+    };
+
+    // what was read from the asset, independent of the shaders it is written to
+    private SurfaceDescription surface;
+    private readonly List<string> skipped = new List<string>();
 
     private void processSource(MaterialSource source)
     {
-        if (source.Asset != null)
+        string type = "no appearance asset";
+        Action<Material, Asset> read = findReader(source.Asset, ref type);
+        surface = new SurfaceDescription();
+        if (read != null)
         {
-            AssetProperty ap = source.Asset.FindByName("BaseSchema");
-            if (ap != null)
-            {
-                string baseScheme = (ap as AssetPropertyString).Value;
-#if DEBUG && MATERIALS
-                usd.exporter.revit.log.info(baseScheme);
-#endif
-                switch (baseScheme)
-                {
-                    case "GenericSchema":
-                        getGenericAttributes(source.Asset);
-                        break;
-                    case "PrismMetalSchema":
-                        getPrismMetalAttributes(source.Asset);
-                        break;
-                    case "PrismLayeredSchema":
-                        getPrismLayeredAttributes(source.Asset);
-                        break;
-                    case "PrismOpaqueSchema":
-                        getPrismOpaqueAttributes(source.Asset);
-                        break;
-                    case "PrismTransparentSchema":
-                        getPrismTransparentAttributes(source.Asset);
-                        break;
-                    case "PrismGlazingSchema":
-                        getPrismGlazingAttributes(source.Asset);
-                        break;
-                    case "MasonryCMUSchema":
-                        getMasonryCmuAttributes(source.Asset);
-                        break;
-                    case "MetalSchema":
-                        getMetalAttributes(source.Asset);
-                        break;
-                    case "MirrorSchema":
-                        getMirrorAttributes(source.Asset);
-                        break;
-                    case "ConcreteSchema":
-                        getConcreteAttributes(source.Asset);
-                        break;
-                    case "PlasticVinylSchema":
-                        getPlasticVinylAttributes(source.Asset);
-                        break;
-                    case "StoneSchema":
-                        getStoneAttributes(source.Asset);
-                        break;
-                    case "WallPaintSchema":
-                        getWallPaintAttributes(source.Asset);
-                        break;
-                    case "HardwoodSchema":
-                        getHardwoodAttributes(source.Asset);
-                        break;
-                    case "SolidGlassSchema":
-                        getSolidGlassAttributes(source.Asset);
-                        break;
-                    case "GlazingSchema":
-                        getGlazingAttributes(source.Asset);
-                        break;
-                    case "CeramicSchema":
-                        getCeramicAttributes(source.Asset);
-                        break;
-                    case "WaterSchema":
-                        getWaterAttributes(source.Asset);
-                        break;
-                    case "MetallicPaintSchema":
-                        getMetallicPaintAttributes(source.Asset);
-                        break;
-                    default:
-                        break;
-                }
-                return;
-            }
-        }
-        Revit.Color color = source.Material.Color;
-        if (isGlass() || source.Material.Transparency > 10)
-        {
-            setOmniGlass();
             try
             {
-                this.Attributes.GfVec3fs.Add(OmniGlass.GlassColor, new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f));
+                read(this, source.Asset);
+                if (getBoolean(source.Asset, Generic.CommonTintToggle))
+                {
+                    surface.Tint = getColor(source.Asset, Generic.CommonTintColor);
+                }
             }
             catch (Exception e)
             {
-                usd.exporter.revit.log.warning(e.Message);
+                skipped.Add($"failed to read the appearance, the shading color is used: {e.Message}");
+                surface = new SurfaceDescription();
+                Textures.Clear();
+                read = null;
             }
+        }
+        if (read == null)
+        {
+            setShading(source.Material.Color, source.Material.Transparency / 100.0);
+        }
+        applySurface();
+        usd.exporter.revit.log.info($"[MATERIAL] {Id} \"{source.Material.Name}\" | {type} | {surface} | skipped: {(skipped.Count == 0 ? "-" : string.Join("; ", skipped))}");
+    }
+
+    // BaseSchema is missing in some library assets: then the name of the asset and the set of its properties are used.
+    private Action<Material, Asset> findReader(Asset asset, ref string type)
+    {
+        if (asset == null)
+        {
+            return null;
+        }
+        string baseSchema = (asset.FindByName("BaseSchema") as AssetPropertyString)?.Value ?? string.Empty;
+        type = $"BaseSchema \"{baseSchema}\", asset \"{asset.Name}\"";
+        foreach (string name in new string[] { baseSchema, asset.Name })
+        {
+            foreach (var schema in schemas)
+            {
+                if (name == schema.Schema || name + "Schema" == schema.Schema)
+                {
+                    return schema.Read;
+                }
+            }
+        }
+        foreach (var schema in schemas)
+        {
+            if (asset.FindByName(schema.KeyProperty) != null)
+            {
+                type += $", {schema.Schema} by its properties";
+                return schema.Read;
+            }
+        }
+        skipped.Add("unknown type of the appearance asset, the shading color is used");
+        return null;
+    }
+
+    // Surface of the shading color of Revit ("Graphics" tab). transparency: 0..1
+    private void setShading(Revit.Color color, double transparency)
+    {
+        if (color != null && color.IsValid)
+        {
+            surface.Color = toLinear(color.Red / 255.0, color.Green / 255.0, color.Blue / 255.0);
+        }
+        surface.Glass = transparency > 0.1;
+        if (transparency > 0)
+        {
+            surface.Opacity = (float)(1.0 - transparency);
+        }
+    }
+
+    // The only place where the description of the surface becomes inputs of the shaders. All colors are linear.
+    private void applySurface()
+    {
+        usd.exporter.revit.GfVec3f? tinted = null;
+        if (surface.Color != null || surface.Tint != null)
+        {
+            tinted = multiply(surface.Color ?? (surface.Glass ? white : defaultColor), surface.Tint ?? white);
+        }
+        if (surface.Glass)
+        {
+            setOmniGlass();
+            add(Attributes.GfVec3fs, OmniGlass.GlassColor, tinted);
+            add(Attributes.GfVec3fs, OmniGlass.ReflectionColor, surface.ReflectionColor);
+            add(Attributes.Floats, OmniGlass.Ior, surface.Ior);
+            add(Attributes.Floats, OmniGlass.RoughnessAmount, surface.Roughness);
+            add(Attributes.Floats, OmniGlass.Absorbtion, surface.Depth);
+            Attributes.PreviewOpacity = surface.Opacity;
+            addMap(OmniGlass.GlassMap, surface.ColorMap);
+            addMap(OmniGlass.RoughnessMap, surface.RoughnessMap);
         }
         else
         {
             setOmniPbr();
-            try
+            if (surface.ColorMap == null)
             {
-                this.Attributes.GfVec3fs.Add(OmniPBR.AlbedoColor, new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f));
+                add(Attributes.GfVec3fs, OmniPBR.AlbedoColor, tinted);
             }
-            catch (Exception e)
+            else
             {
-                usd.exporter.revit.log.warning(e.Message);
+                add(Attributes.GfVec3fs, OmniPBR.AlbedoColor, surface.Color);
+                add(Attributes.GfVec3fs, OmniPBR.AlbedoTint, surface.Tint);
+            }
+            add(Attributes.Floats, OmniPBR.RoughnessAmount, surface.Roughness);
+            add(Attributes.Floats, OmniPBR.MetallicAmount, surface.Metallic);
+            add(Attributes.Floats, OmniPBR.SpecularAmount, surface.Specular);
+            add(Attributes.Floats, OmniPBR.OpacityAmount, surface.Opacity);
+            add(Attributes.Floats, OmniPBR.NormalAmount, surface.NormalAmount);
+            if (surface.EmissiveIntensity > 0)
+            {
+                Attributes.Booleans.Add(OmniPBR.EmissiveOn, true);
+                add(Attributes.Floats, OmniPBR.EmissiveIntensity, surface.EmissiveIntensity);
+                add(Attributes.GfVec3fs, OmniPBR.EmissiveColor, surface.EmissiveColor);
+            }
+            addMap(OmniPBR.AlbedoMap, surface.ColorMap);
+            addMap(OmniPBR.NormalMap, surface.NormalMap);
+            addMap(OmniPBR.RoughnessMap, surface.RoughnessMap);
+            addMap(OmniPBR.MetallicMap, surface.MetallicMap);
+            addMap(OmniPBR.OpacityMap, surface.OpacityMap);
+            addMap(OmniPBR.EmissiveMaskMap, surface.EmissiveMap);
+        }
+
+        // MDL has one transform for all the maps of a material: the one of the color map, otherwise of the first map.
+        // UsdPreviewSurface has one for every map (Attributes.Transforms).
+        SurfaceMap first = Attributes.Transforms.Values.FirstOrDefault();
+        if (first != null)
+        {
+            Attributes.GfVec2fs.Add(OmniPBR.TextureTranslate, first.Translate);
+            Attributes.GfVec2fs.Add(OmniPBR.TextureScale, first.Scale);
+            if (!first.Rotate.Equals(0f))
+            {
+                Attributes.Floats.Add(OmniPBR.TextureRotation, first.Rotate);
             }
         }
     }
+
+    private static readonly usd.exporter.revit.GfVec3f white = new usd.exporter.revit.GfVec3f(1f, 1f, 1f);
+    private static readonly usd.exporter.revit.GfVec3f defaultColor = toLinear(225 / 255.0, 225 / 255.0, 225 / 255.0);
+
+    private static usd.exporter.revit.GfVec3f multiply(usd.exporter.revit.GfVec3f a, usd.exporter.revit.GfVec3f b)
+    {
+        return new usd.exporter.revit.GfVec3f(a.x * b.x, a.y * b.y, a.z * b.z);
+    }
+
+    private static void add<T>(Dictionary<string, T> values, string key, T? value)
+        where T : struct
+    {
+        if (value.HasValue)
+        {
+            values.Add(key, value.Value);
+        }
+    }
+
+    private void addMap(string key, SurfaceMap map)
+    {
+        if (map == null)
+        {
+            return;
+        }
+        Attributes.Assets.Add(key, map.Path);
+        if (map.HasTransform)
+        {
+            Attributes.Transforms.Add(key, map);
+        }
+    }
+
     private void setOmniPbr()
     {
         AssetPath = OmniPBR.Path;
@@ -340,888 +434,406 @@ internal class Material : Prim
         AssetPath = OmniGlass.Path;
         Module = OmniGlass.Module;
     }
-    private void setUV(Asset asset)
+
+    // --- Reading of asset properties: a missing property is recorded, it does not stop the reading ---
+
+    private AssetProperty find(Asset asset, string name)
     {
-        AssetPropertyDistance prop = (asset.FindByName("texture_RealWorldOffsetX") as AssetPropertyDistance);
-        double transX = (prop == null) ? 0 : UnitUtils.Convert(prop.Value, prop.GetUnitTypeId(), UnitTypeId.Feet);
-        prop = (asset.FindByName("texture_RealWorldOffsetY") as AssetPropertyDistance);
-        double transY = (prop == null) ? 0 : UnitUtils.Convert(prop.Value, prop.GetUnitTypeId(), UnitTypeId.Feet);
-        prop = (asset.FindByName("texture_RealWorldScaleX") as AssetPropertyDistance);
-        double scaleX = (prop == null) ? 1 : UnitUtils.Convert(prop.Value, prop.GetUnitTypeId(), UnitTypeId.Feet);
-        prop = (asset.FindByName("texture_RealWorldScaleY") as AssetPropertyDistance);
-        double scaleY = (prop == null) ? 1 : UnitUtils.Convert(prop.Value, prop.GetUnitTypeId(), UnitTypeId.Feet);
+        AssetProperty property = asset.FindByName(name);
+        if (property == null)
+        {
+            skipped.Add($"no property {name}");
+        }
+        return property;
+    }
+
+    private float? getFloat(Asset asset, string name)
+    {
+        switch (find(asset, name))
+        {
+            case AssetPropertyDouble d:
+                return (float)d.Value;
+            case AssetPropertyFloat f:
+                return f.Value;
+            case AssetPropertyDistance distance:
+                return (float)distance.Value;
+            case AssetPropertyInteger i:
+                return i.Value;
+            default:
+                return null;
+        }
+    }
+
+    private static bool getBoolean(Asset asset, string name)
+    {
+        return (asset.FindByName(name) as AssetPropertyBoolean)?.Value ?? false;
+    }
+
+    // sRGB color of Revit as a linear color; doubles, because GetValueAsColor cuts the values to whole numbers
+    private usd.exporter.revit.GfVec3f? getColor(Asset asset, string name)
+    {
+        if (find(asset, name) is AssetPropertyDoubleArray4d property)
+        {
+            IList<double> c = property.GetValueAsDoubles();
+            return toLinear(c[0], c[1], c[2]);
+        }
+        return null;
+    }
+
+    private static usd.exporter.revit.GfVec3f toLinear(double red, double green, double blue)
+    {
+        return usd.exporter.revit.core.sRgbToLinear(new usd.exporter.revit.GfVec3f(clamp((float)red), clamp((float)green), clamp((float)blue)));
+    }
+
+    private static Asset getConnectedAsset(AssetProperty property)
+    {
+        return property?.GetAllConnectedProperties().OfType<Asset>().FirstOrDefault();
+    }
+
+    // Image connected to a property; null when there is none or when it is not an image (procedural maps)
+    private SurfaceMap getMap(Asset asset, string name, string fileName)
+    {
+        Asset connected = getConnectedAsset(asset.FindByName(name));
+        if (connected == null)
+        {
+            return null;
+        }
+        if (!((connected.FindByName("unifiedbitmap_Bitmap") ?? connected.FindByName("bumpmap_Bitmap")) is AssetPropertyString bitmap))
+        {
+            skipped.Add($"{name}: procedural map {connected.Name}");
+            return null;
+        }
+        string file = findTexture(bitmap.Value);
+        if (file == string.Empty)
+        {
+            skipped.Add($"{name}: image not found \"{bitmap.Value}\"");
+            return null;
+        }
+        SurfaceMap map = new SurfaceMap(addTexture(file, fileName), file);
+        setTransform(map, connected);
+        return map;
+    }
+
+    // Image of the Autodesk library by its relative name
+    private SurfaceMap getLibraryMap(string autodeskFileName, string fileName)
+    {
+        string path = MaterialManager.ADSKtextures + autodeskFileName;
+        if (string.IsNullOrEmpty(autodeskFileName) || !File.Exists(path))
+        {
+            skipped.Add($"image not found \"{path}\"");
+            return null;
+        }
+        return new SurfaceMap(addTexture(path, fileName), path);
+    }
+
+    private SurfaceMap getLibraryMap(Asset asset, string name, string fileName)
+    {
+        return find(asset, name) is AssetPropertyString property ? getLibraryMap(property.Value, fileName) : null;
+    }
+
+    private string addTexture(string path, string fileName)
+    {
+        string extension = System.IO.Path.GetExtension(path);
+        Textures[this.TextureFolderAbsolute + fileName + extension] = path.Replace("\\", "/");
+        return this.TextureFolderRelative + fileName + extension;
+    }
+
+    // Full path of an image: a path, a path relative to the Autodesk library or several of them separated by "|"
+    private static string findTexture(string path)
+    {
+        if (string.IsNullOrEmpty(path))
+        {
+            return string.Empty;
+        }
+        if (File.Exists(path))
+        {
+            return path;
+        }
+        foreach (string part in path.Replace("/\\", "\\").Split('|').Reverse())
+        {
+            string name = part.Trim().Replace('/', '\\');
+            if (name.Length == 0)
+            {
+                continue;
+            }
+            List<string> candidates = new List<string>() { name };
+            if (name.Length < 2 || name[1] != ':')
+            {
+                candidates.Add(MaterialManager.ADSKtextures + name);
+                for (int i = 3; i > 0; i--)
+                {
+                    candidates.Add($@"{MaterialManager.ADSKtextures}{i}\Mats\{name}");
+                }
+            }
+            string found = candidates.FirstOrDefault(c => System.IO.Path.IsPathRooted(c) && File.Exists(c));
+            if (found != null)
+            {
+                return found;
+            }
+        }
+        return string.Empty;
+    }
+
+    private static void setTransform(SurfaceMap map, Asset asset)
+    {
+        double transX = getFeet(asset, "texture_RealWorldOffsetX", 0);
+        double transY = getFeet(asset, "texture_RealWorldOffsetY", 0);
+        double scaleX = getFeet(asset, "texture_RealWorldScaleX", 1);
+        double scaleY = getFeet(asset, "texture_RealWorldScaleY", 1);
 
         transX = (transX.Equals(0)) ? 0 : (scaleX.Equals(0)) ? transX : 1 - (transX / scaleX);
         transY = (transY.Equals(0)) ? 0 : (scaleY.Equals(0)) ? transY : 1 - (transY / scaleY);
         scaleX = (scaleX.Equals(0)) ? 0 : 1 / scaleX;
         scaleY = (scaleY.Equals(0)) ? 0 : 1 / scaleY;
-        // Texture rotation in degrees (Appearance -> Image -> Transforms -> Rotation); it was not exported before
-        AssetPropertyDouble rotProp = asset.FindByName("texture_WAngle") as AssetPropertyDouble;
-        double rotate = (rotProp == null) ? 0 : rotProp.Value;
-        if (!rotate.Equals(0))
-        {
-            this.Attributes.Floats.Add(OmniPBR.TextureRotation, (float)rotate);
-        }
 
-        if (this.Module == OmniGlass.Module)
-        {
-            this.Attributes.GfVec2fs.Add(OmniGlass.TextureTranslate, new usd.exporter.revit.GfVec2f((float)transX, (float)transY));
-            this.Attributes.GfVec2fs.Add(OmniGlass.TextureScale, new usd.exporter.revit.GfVec2f((float)scaleX, (float)scaleY));
-        }
-        else
-        {
-            this.Attributes.GfVec2fs.Add(OmniPBR.TextureTranslate, new usd.exporter.revit.GfVec2f((float)transX, (float)transY));
-            this.Attributes.GfVec2fs.Add(OmniPBR.TextureScale, new usd.exporter.revit.GfVec2f((float)scaleX, (float)scaleY));
-        }
+        map.HasTransform = true;
+        map.Translate = new usd.exporter.revit.GfVec2f((float)transX, (float)transY);
+        map.Scale = new usd.exporter.revit.GfVec2f((float)scaleX, (float)scaleY);
+        // Texture rotation in degrees (Appearance -> Image -> Transforms -> Rotation)
+        map.Rotate = (float)((asset.FindByName("texture_WAngle") as AssetPropertyDouble)?.Value ?? 0);
     }
-    private void setAlbedoMap(Asset asset)
+
+    private static double getFeet(Asset asset, string name, double defaultValue)
     {
-        string assetPath = getTexturePath(asset, "albedo");
-        if (assetPath != string.Empty)
-        {
-            this.Attributes.Assets.Add(OmniPBR.AlbedoMap, assetPath);
-            setUV(asset);
-        }
+        return asset.FindByName(name) is AssetPropertyDistance d ? UnitUtils.Convert(d.Value, d.GetUnitTypeId(), UnitTypeId.Feet) : defaultValue;
     }
-    private void setGlassMap(Asset asset)
+
+    private void readColor(Asset asset, string name)
     {
-        string assetPath = getTexturePath(asset, "glass");
-        if (assetPath != string.Empty)
-        {
-            this.Attributes.Assets.Add(OmniGlass.GlassMap, assetPath);
-            setUV(asset);
-        }
+        surface.Color = getColor(asset, name);
+        surface.ColorMap = getMap(asset, name, "albedo");
     }
-    private void setNormalMap(Asset asset, bool setAmount, bool setUVs = false)
+
+    // amount: strength of the bump, null = the one of the connected image
+    private void readNormal(Asset asset, string name, float? amount = null)
     {
-        double normalAmount = 1.0;
-        string assetPath = getTexturePath(asset, "normal");
-        if (asset.Name == "UnifiedBitmapSchema")
+        surface.NormalMap = getMap(asset, name, "normal");
+        if (surface.NormalMap != null)
         {
-            normalAmount = (asset.FindByName("unifiedbitmap_RGBAmount") as AssetPropertyDouble).Value;
-        }
-        else if (asset.Name == "BumpMapSchema")
-        {
-            normalAmount = (asset.FindByName("bumpmap_Depth") as AssetPropertyDistance).Value;
-        }
-        if (setAmount)
-        {
-            this.Attributes.Floats.Add(OmniPBR.NormalAmount, (float)normalAmount);
-        }
-        if (assetPath != string.Empty)
-        {
-            this.Attributes.Assets.Add(OmniPBR.NormalMap, assetPath);
-        }
-        if (setUVs)
-        {
-            setUV(asset);
-        }
-    }
-    private void setOpacityMap(Asset asset, bool setUVs = false)
-    {
-        string assetPath = getTexturePath(asset, "opacity");
-        if (assetPath != string.Empty)
-        {
-            this.Attributes.Assets.Add(OmniPBR.OpacityMap, assetPath);
-        }
-        if (setUVs)
-        {
-            setUV(asset);
-        }
-    }
-    private void setRoughnessMap(Asset asset, bool setUVs = false)
-    {
-        string assetPath = getTexturePath(asset, "roughness");
-        if (assetPath != string.Empty)
-        {
-            if (this.Module == OmniGlass.Module)
-            {
-                this.Attributes.Assets.Add(OmniGlass.RoughnessMap, assetPath);
-            }
-            else
-            {
-                this.Attributes.Assets.Add(OmniPBR.RoughnessMap, assetPath);
-            }
-        }
-        if (setUVs)
-        {
-            setUV(asset);
+            Asset connected = getConnectedAsset(asset.FindByName(name));
+            surface.NormalAmount = amount ?? (float)((connected.FindByName("unifiedbitmap_RGBAmount") as AssetPropertyDouble)?.Value ?? (connected.FindByName("bumpmap_Depth") as AssetPropertyDistance)?.Value ?? 1.0);
         }
     }
 
-    private void setEmissiveMap(Asset asset, bool setUVs = false)
+    private void readGlass(Asset asset, string colorName)
     {
-        string assetPath = getTexturePath(asset, "emissive");
-        if (assetPath != string.Empty)
-        {
-            this.Attributes.Assets.Add(OmniPBR.EmissiveMaskMap, assetPath);
-        }
-        if (setUVs)
-        {
-            setUV(asset);
-        }
-    }
-    private string getTexturePath(string autodeskFileName, string propName)
-    {
-        string relativePath = string.Empty;
-        string path = MaterialManager.ADSKtextures + autodeskFileName;
-        if (File.Exists(path))
-        {
-            FileInfo file = new FileInfo(path);
-            relativePath = this.TextureFolderRelative + propName + file.Extension;
-            string fullPath = this.TextureFolderAbsolute + propName + file.Extension;
-            if (!Textures.TryGetValue(fullPath, out string existingTexture))
-            {
-                Textures.Add(fullPath, path.Replace("\\", "/"));
-            }
-        }
-        return relativePath;
-    }
-    private string getTexturePath(Asset asset, string propName)
-    {
-        string relativePath = string.Empty;
-        string path = string.Empty;
-        if (asset.Name == "UnifiedBitmapSchema" || asset.Name == "UnifiedBitmap")
-        {
-            path = (asset.FindByName("unifiedbitmap_Bitmap") as AssetPropertyString).Value;
-        }
-        else if (asset.Name == "BumpMapSchema" || asset.Name == "BumpMap")
-        {
-            path = (asset.FindByName("bumpmap_Bitmap") as AssetPropertyString).Value;
-        }
-        if (File.Exists(path))
-        {
-            FileInfo file = new FileInfo(path);
-            relativePath = this.TextureFolderRelative + propName + file.Extension;
-            string fullPath = this.TextureFolderAbsolute + propName + file.Extension;
-            if (!Textures.TryGetValue(fullPath, out string existingTexture))
-            {
-                Textures.Add(fullPath, path.Replace("\\", "/"));
-            }
-        }
-        else
-        {
-            path = path.Replace("/\\", "\\");
-            bool foundTexture = false;
-            string[] splits = path.Split('|');
-            for (int j = splits.Length - 1; j >= 0; j--)
-            {
-                if (splits[j].StartsWith("3/") || splits[j].StartsWith("2/") || splits[j].StartsWith("1/"))
-                {
-                    string testPath = $"{MaterialManager.ADSKtextures}{splits[j].Replace('/', '\\')}";
-                    if (File.Exists(testPath))
-                    {
-                        path = testPath;
-                        foundTexture = true;
-                        break;
-                    }
-                }
-                else
-                {
-                    for (int i = 3; i > 0; i--)
-                    {
-                        string testPath = $@"{MaterialManager.ADSKtextures}{i}\Mats\{splits[j]}";
-                        if (File.Exists(testPath))
-                        {
-                            path = testPath;
-                            foundTexture = true;
-                            break;
-                        }
-                    }
-                    if (foundTexture)
-                    {
-                        break;
-                    }
-                }
-            }
-            if (!foundTexture && splits.Length > 0)
-            {
-                if (splits[0].Length >= 3 && splits[0].Substring(1, 2) == ":/")
-                {
-                    string testPath = splits[0].Replace('/', '\\');
-                    if (File.Exists(testPath))
-                    {
-                        path = testPath;
-                        foundTexture = true;
-                    }
-                }
-                else if (splits[0].StartsWith("3\\") || splits[0].StartsWith("2\\") || splits[0].StartsWith("1\\"))
-                {
-                    string testPath = $"{MaterialManager.ADSKtextures}{splits[0]}";
-                    if (File.Exists(testPath))
-                    {
-                        path = testPath;
-                        foundTexture = true;
-                    }
-                }
-                else
-                {
-                    for (int i = 3; i > 0; i--)
-                    {
-                        string testPath = $@"{MaterialManager.ADSKtextures}{i}\Mats\{splits[0]}";
-                        if (File.Exists(testPath))
-                        {
-                            path = testPath;
-                            foundTexture = true;
-                            break;
-                        }
-                    }
-                }
-            }
-            if (foundTexture)
-            {
-                FileInfo file = new FileInfo(path);
-                relativePath = this.TextureFolderRelative + propName + file.Extension;
-                string fullPath = this.TextureFolderAbsolute + propName + file.Extension;
-                if (!Textures.TryGetValue(fullPath, out string existingTexture))
-                {
-                    Textures.Add(fullPath, path.Replace("\\", "/"));
-                }
-            }
-        }
-        return relativePath;
+        surface.Glass = true;
+        surface.Color = getColor(asset, colorName);
     }
 
-    private static Asset getConnectedAsset(AssetProperty prop)
-    {
-        Asset asset = null;
-        if (prop.Type == AssetPropertyType.Reference)
-        {
-            AssetPropertyReference r = prop as AssetPropertyReference;
-            if (r.NumberOfConnectedProperties > 1)
-            {
-                var assets = r.GetAllConnectedProperties();
-                asset = assets[0] as Asset;
-            }
-            else
-            {
-                asset = r.GetSingleConnectedAsset();
-            }
-        }
-        else if (prop.Type == AssetPropertyType.Double4)
-        {
-            AssetPropertyDoubleArray4d d4 = prop as AssetPropertyDoubleArray4d;
-            Color color = d4.GetValueAsColor();
-            if (d4.NumberOfConnectedProperties > 1)
-            {
-                var assets = d4.GetAllConnectedProperties();
-                asset = assets[0] as Asset;
-            }
-            else
-            {
-                asset = d4.GetSingleConnectedAsset();
-            }
-        }
-        else
-        {
-            List<AssetProperty> props = prop.GetAllConnectedProperties().ToList();
-            if (props.Count > 0)
-            {
-                asset = props[0] as Asset;
-            }
-        }
+    // --- Readers of the types: they only fill the surface ---
 
-        return asset;
-    }
     private void getGenericAttributes(Asset asset)
     {
-        double transparency = (asset.FindByName(Generic.GenericTransparency) as AssetPropertyDouble).Value;
-        bool tintOn = (asset.FindByName(Generic.CommonTintToggle) as AssetPropertyBoolean).Value;
-        Revit.Color tint = (asset.FindByName(Generic.CommonTintColor) as AssetPropertyDoubleArray4d).GetValueAsColor();
-        if (isGlass() || transparency > 0)
+        float transparency = getFloat(asset, Generic.GenericTransparency) ?? 0;
+        if (transparency > 0)
         {
-            setOmniGlass();
-            this.Attributes.Floats.Add(OmniGlass.Absorbtion, (float)transparency);
-            AssetProperty p = asset.FindByName(Generic.GenericTransparency);
-            Asset a = getConnectedAsset(p);
-            if (a != null)
-            {
-                setGlassMap(a);
-            }
-            double ior = (asset.FindByName(Generic.GenericRefractionIndex) as AssetPropertyDouble).Value;
-            this.Attributes.Floats.Add(OmniGlass.Ior, (float)ior);
-            if (tintOn)
-            {
-                this.Attributes.GfVec3fs.Add(OmniGlass.GlassColor, new usd.exporter.revit.GfVec3f(tint.Red / 255f, tint.Green / 255f, tint.Blue / 255f));
-            }
+            readGlass(asset, Generic.GenericDiffuse);
+            surface.Depth = transparency;
+            surface.Opacity = 1.0f - transparency;
+            surface.ColorMap = getMap(asset, Generic.GenericTransparency, "glass");
+            surface.Ior = getFloat(asset, Generic.GenericRefractionIndex);
+            return;
         }
-        else
+        readColor(asset, Generic.GenericDiffuse);
+        readNormal(asset, Generic.GenericBumpMap, getFloat(asset, Generic.GenericBumpAmount));
+        surface.RoughnessMap = getMap(asset, Generic.GenericGlossiness, "roughness") ?? getMap(asset, Generic.GenericReflectivityAt90deg, "roughness") ?? getMap(asset, Generic.GenericReflectivityAt0deg, "roughness");
+        surface.OpacityMap = getMap(asset, Generic.GenericCutoutOpacity, "opacity");
+        if (surface.OpacityMap != null)
         {
-            setOmniPbr();
-            bool setUVs = true;
-            AssetProperty p = asset.FindByName(Generic.GenericDiffuse);
-            Revit.Color color = (p as AssetPropertyDoubleArray4d).GetValueAsColor();
-            this.Attributes.GfVec3fs.Add(OmniPBR.AlbedoColor, new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f));
-            Asset a = getConnectedAsset(p);
-            if (a != null)
-            {
-                setAlbedoMap(a);
-                setUVs = false;
-            }
-            if (tintOn)
-            {
-                this.Attributes.GfVec3fs.Add(OmniPBR.AlbedoTint, new usd.exporter.revit.GfVec3f(tint.Red / 255f, tint.Green / 255f, tint.Blue / 255f));
-            }
-            double normalAmount = (asset.FindByName(Generic.GenericBumpAmount) as AssetPropertyDouble).Value;
-            p = asset.FindByName(Generic.GenericBumpMap);
-            a = getConnectedAsset(p);
-            if (a != null)
-            {
-                setNormalMap(a, false, setUVs);
-                this.Attributes.Floats.Add(OmniPBR.NormalAmount, (float)normalAmount);
-                setUVs = false;
-            }
-            bool setRoughness = true;
-            p = asset.FindByName(Generic.GenericGlossiness);
-            a = getConnectedAsset(p);
-            if (a != null)
-            {
-                setRoughnessMap(a, setUVs);
-                setRoughness = false;
-                setUVs = false;
-            }
-            p = asset.FindByName(Generic.GenericReflectivityAt90deg);
-            a = getConnectedAsset(p);
-            if (a != null && setRoughness)
-            {
-                setRoughnessMap(a, setUVs);
-                setRoughness = false;
-                setUVs = false;
-            }
-            p = asset.FindByName(Generic.GenericReflectivityAt0deg);
-            a = getConnectedAsset(p);
-            if (a != null && setRoughness)
-            {
-                setRoughnessMap(a, setUVs);
-                setRoughness = false;
-                setUVs = false;
-            }
-            p = asset.FindByName(Generic.GenericCutoutOpacity);
-            double opacity = (p as AssetPropertyDouble).Value;
-            a = getConnectedAsset(p);
-            if (a != null)
-            {
-                this.Attributes.Booleans.Add(OmniPBR.OpacityOn, true);
-                this.Attributes.Floats.Add(OmniPBR.OpacityAmount, (float)opacity);
-                setOpacityMap(a, setUVs);
-                setUVs = false;
-            }
-            double emissiveIntensity = (asset.FindByName(Generic.GenericSelfIllumLuminance) as AssetPropertyDouble).Value;
-            if (emissiveIntensity > 0)
-            {
-                this.Attributes.Booleans.Add(OmniPBR.EmissiveOn, true);
-                this.Attributes.Floats.Add(OmniPBR.EmissiveIntensity, (float)emissiveIntensity);
-                p = asset.FindByName(Generic.GenericSelfIllumFilterMap);
-                a = getConnectedAsset(p);
-                if (a != null)
-                {
-                    setEmissiveMap(a, setUVs);
-                    setUVs = false;
-                }
-                double emissiveTemp = (asset.FindByName(Generic.GenericSelfIllumColorTemperature) as AssetPropertyDouble).Value;
-                this.Attributes.GfVec3fs.Add(OmniPBR.EmissiveColor, getColorFromTemp(emissiveTemp));
-            }
+            surface.Opacity = getFloat(asset, Generic.GenericCutoutOpacity);
+        }
+        surface.EmissiveIntensity = getFloat(asset, Generic.GenericSelfIllumLuminance);
+        if (surface.EmissiveIntensity > 0)
+        {
+            surface.EmissiveMap = getMap(asset, Generic.GenericSelfIllumFilterMap, "emissive");
+            usd.exporter.revit.GfVec3f color = getColorFromTemp(getFloat(asset, Generic.GenericSelfIllumColorTemperature) ?? 6500);
+            surface.EmissiveColor = toLinear(color.x, color.y, color.z);
         }
     }
     private void getPrismMetalAttributes(Asset asset)
     {
-        setOmniPbr();
-        bool setUVs = true;
-        Revit.Color color = (asset.FindByName(AdvancedMetal.MetalF0) as AssetPropertyDoubleArray4d).GetValueAsColor();
-        this.Attributes.GfVec3fs.Add(OmniPBR.AlbedoColor, new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f));
-        double roughness = (asset.FindByName(AdvancedMetal.SurfaceRoughness) as AssetPropertyDouble).Value;
-        this.Attributes.Floats.Add(OmniPBR.RoughnessAmount, (float)roughness);
-        AssetProperty p = asset.FindByName(AdvancedMetal.SurfaceCutout);
-        Asset a = getConnectedAsset(p);
-        if (a != null)
-        {
-            this.Attributes.Booleans.Add(OmniPBR.OpacityOn, true);
-            setOpacityMap(a, setUVs);
-            setUVs = false;
-        }
-        p = asset.FindByName(AdvancedMetal.SurfaceNormal);
-        a = getConnectedAsset(p);
-        if (a != null)
-        {
-            setNormalMap(a, true, setUVs);
-            setUVs = false;
-        }
-        this.Attributes.Floats.Add(OmniPBR.MetallicAmount, 1.0f);
-        this.Attributes.Floats.Add(OmniPBR.SpecularAmount, 0.5f);
+        readColor(asset, AdvancedMetal.MetalF0);
+        surface.Roughness = getFloat(asset, AdvancedMetal.SurfaceRoughness);
+        surface.OpacityMap = getMap(asset, AdvancedMetal.SurfaceCutout, "opacity");
+        readNormal(asset, AdvancedMetal.SurfaceNormal);
+        surface.Metallic = 1.0f;
+        surface.Specular = 0.5f;
     }
     private void getPrismLayeredAttributes(Asset asset)
     {
-        setOmniPbr();
-        AssetProperty p = asset.FindByName(AdvancedLayered.LayeredNormal);
-        Asset a = getConnectedAsset(p);
-        if (a != null)
-        {
-            setNormalMap(a, true, true);
-        }
-        Revit.Color color = (asset.FindByName(AdvancedLayered.LayeredDiffuse) as AssetPropertyDoubleArray4d).GetValueAsColor();
-        this.Attributes.GfVec3fs.Add(OmniPBR.AlbedoColor, new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f));
-        double roughness = (asset.FindByName(AdvancedLayered.LayeredRoughness) as AssetPropertyDouble).Value;
-        this.Attributes.Floats.Add(OmniPBR.RoughnessAmount, (float)roughness);
+        readColor(asset, AdvancedLayered.LayeredDiffuse);
+        readNormal(asset, AdvancedLayered.LayeredNormal);
+        surface.Roughness = getFloat(asset, AdvancedLayered.LayeredRoughness);
     }
     private void getPrismOpaqueAttributes(Asset asset)
     {
-        setOmniPbr();
-        bool setUVs = true;
-        AssetProperty p = asset.FindByName(AdvancedOpaque.OpaqueAlbedo);
-        Asset a = getConnectedAsset(p);
-        if (a != null)
+        readColor(asset, AdvancedOpaque.OpaqueAlbedo);
+        surface.RoughnessMap = getMap(asset, AdvancedOpaque.SurfaceAlbedo, "roughness");
+        readNormal(asset, AdvancedOpaque.SurfaceNormal);
+        surface.OpacityMap = getMap(asset, AdvancedOpaque.SurfaceCutout, "opacity");
+        if (getBoolean(asset, AdvancedOpaque.OpaqueEmission))
         {
-            setAlbedoMap(a);
-            setUVs = false;
-        }
-        p = asset.FindByName(AdvancedOpaque.SurfaceAlbedo);
-        a = getConnectedAsset(p);
-        if (a != null)
-        {
-            setRoughnessMap(a, setUVs);
-            setUVs = false;
-        }
-        p = asset.FindByName(AdvancedOpaque.SurfaceNormal);
-        a = getConnectedAsset(p);
-        if (a != null)
-        {
-            setNormalMap(a, true, setUVs);
-            setUVs = false;
-        }
-        p = asset.FindByName(AdvancedOpaque.SurfaceCutout);
-        a = getConnectedAsset(p);
-        if (a != null)
-        {
-            this.Attributes.Booleans.Add(OmniPBR.OpacityOn, true);
-            setOpacityMap(a, setUVs);
-            setUVs = false;
-        }
-        Revit.Color color = (asset.FindByName(AdvancedOpaque.OpaqueAlbedo) as AssetPropertyDoubleArray4d).GetValueAsColor();
-        this.Attributes.GfVec3fs.Add(OmniPBR.AlbedoColor, new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f));
-        Revit.Color reflectiveColor = (asset.FindByName(AdvancedOpaque.SurfaceAlbedo) as AssetPropertyDoubleArray4d).GetValueAsColor();
-
-        bool emissive = (asset.FindByName(AdvancedOpaque.OpaqueEmission) as AssetPropertyBoolean).Value;
-        if (emissive)
-        {
-            this.Attributes.Booleans.Add(OmniPBR.EmissiveOn, true);
-            double luminance = (asset.FindByName(AdvancedOpaque.OpaqueLuminance) as AssetPropertyDouble).Value;
-            this.Attributes.Floats.Add(OmniPBR.EmissiveIntensity, (float)luminance);
-            Revit.Color emissiveColor = (asset.FindByName(AdvancedOpaque.OpaqueLuminanceModifier) as AssetPropertyDoubleArray4d).GetValueAsColor();
-            this.Attributes.GfVec3fs.Add(OmniPBR.EmissiveColor, new usd.exporter.revit.GfVec3f(emissiveColor.Red / 255f, emissiveColor.Green / 255f, emissiveColor.Blue / 255f));
+            surface.EmissiveIntensity = getFloat(asset, AdvancedOpaque.OpaqueLuminance);
+            surface.EmissiveColor = getColor(asset, AdvancedOpaque.OpaqueLuminanceModifier);
         }
     }
     private void getPrismTransparentAttributes(Asset asset)
     {
-        setOmniGlass();
-        double ior = (asset.FindByName(AdvancedTransparent.TransparentIor) as AssetPropertyDouble).Value;
-        this.Attributes.Floats.Add(OmniGlass.Ior, (float)ior);
-        double depth = (asset.FindByName(AdvancedTransparent.TransparentDistance) as AssetPropertyDistance).Value;
-        this.Attributes.Floats.Add(OmniGlass.Absorbtion, (float)depth);
-        Revit.Color color = (asset.FindByName(AdvancedTransparent.TransparentColor) as AssetPropertyDoubleArray4d).GetValueAsColor();
-        this.Attributes.GfVec3fs.Add(OmniGlass.GlassColor, new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f));
+        readGlass(asset, AdvancedTransparent.TransparentColor);
+        surface.Ior = getFloat(asset, AdvancedTransparent.TransparentIor);
+        surface.Depth = getFloat(asset, AdvancedTransparent.TransparentDistance);
     }
     private void getPrismGlazingAttributes(Asset asset)
     {
-        setOmniGlass();
-        Revit.Color color = (asset.FindByName(AdvancedGlazing.GlazingTransmissionColor) as AssetPropertyDoubleArray4d).GetValueAsColor();
-        this.Attributes.GfVec3fs.Add(OmniGlass.GlassColor, new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f));
-        Revit.Color reflectionColor = (asset.FindByName(AdvancedGlazing.GlazingF0) as AssetPropertyDoubleArray4d).GetValueAsColor();
-        this.Attributes.GfVec3fs.Add(OmniGlass.ReflectionColor, new usd.exporter.revit.GfVec3f(reflectionColor.Red / 255f, reflectionColor.Green / 255f, reflectionColor.Blue / 255f));
-        Revit.Color highlightColor = (asset.FindByName(AdvancedGlazing.SurfaceAlbedo) as AssetPropertyDoubleArray4d).GetValueAsColor();
-
-        double roughness = (asset.FindByName(AdvancedGlazing.GlazingTransmissionRoughness) as AssetPropertyDouble).Value;
-        this.Attributes.Floats.Add(OmniGlass.RoughnessAmount, (float)roughness);
+        readGlass(asset, AdvancedGlazing.GlazingTransmissionColor);
+        surface.ReflectionColor = getColor(asset, AdvancedGlazing.GlazingF0);
+        surface.Roughness = getFloat(asset, AdvancedGlazing.GlazingTransmissionRoughness);
     }
     private void getMasonryCmuAttributes(Asset asset)
     {
-        setOmniPbr();
-        bool setUVs = true;
-        AssetProperty p = asset.FindByName(MasonryCMU.MasonryCMUColor);
-        Asset a = getConnectedAsset(p);
-        if (a != null)
-        {
-            setAlbedoMap(a);
-            setUVs = false;
-        }
-        Revit.Color color = (p as AssetPropertyDoubleArray4d).GetValueAsColor();
-        this.Attributes.GfVec3fs.Add(OmniPBR.AlbedoColor, new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f));
-        p = asset.FindByName(MasonryCMU.MasonryCMUPatternMap);
-        a = getConnectedAsset(p);
-        if (a != null)
-        {
-            setNormalMap(a, true, setUVs);
-            setUVs = false;
-        }
+        readColor(asset, MasonryCMU.MasonryCMUColor);
+        readNormal(asset, MasonryCMU.MasonryCMUPatternMap);
     }
     private void getMetalAttributes(Asset asset)
     {
-        setOmniPbr();
-        bool setUVs = true;
-
-        int metalPattern = getEnumOrIntValue(asset, Metal.MetalPattern);
-        double normalAmount = (asset.FindByName(Metal.MetalPatternHeight) as AssetPropertyDouble).Value;
-        Revit.Color color = (asset.FindByName(Metal.MetalColor) as AssetPropertyDoubleArray4d).GetValueAsColor();
-        this.Attributes.GfVec3fs.Add(OmniPBR.AlbedoColor, new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f));
-        AssetProperty p = asset.FindByName(Metal.MetalPerforationsShader);
-        Asset a = getConnectedAsset(p);
-        if (a != null)
+        readColor(asset, Metal.MetalColor);
+        surface.OpacityMap = getMap(asset, Metal.MetalPerforationsShader, "opacity");
+        switch (getEnumOrIntValue(asset, Metal.MetalPattern))
         {
-            setOpacityMap(a, setUVs);
-            setUVs = false;
+            case 1:
+                surface.NormalMap = getLibraryMap(asset, "brush_def_map", "normal");
+                break;
+            case 2:
+                surface.NormalMap = getLibraryMap(asset, "bump_diamond_map", "normal");
+                break;
+            case 3:
+                surface.NormalMap = getLibraryMap(asset, "bump_checker_map", "normal");
+                break;
+            case 4:
+                readNormal(asset, Metal.MetalPatternShader, getFloat(asset, Metal.MetalPatternHeight));
+                break;
+            default:
+                break;
         }
-        if (metalPattern > -1)
-        {
-            if (metalPattern == 1)
-            {
-                AssetPropertyString prop = asset.FindByName("brush_def_map") as AssetPropertyString;
-                string relativePath = getTexturePath(prop.Value, "normal");
-                this.Attributes.Assets.Add(OmniPBR.NormalMap, relativePath);
-            }
-            else if (metalPattern == 2)
-            {
-                AssetPropertyString prop = asset.FindByName("bump_diamond_map") as AssetPropertyString;
-                string relativePath = getTexturePath(prop.Value, "normal");
-                this.Attributes.Assets.Add(OmniPBR.NormalMap, relativePath);
-            }
-            else if (metalPattern == 3)
-            {
-                AssetPropertyString prop = asset.FindByName("bump_checker_map") as AssetPropertyString;
-                string relativePath = getTexturePath(prop.Value, "normal");
-                this.Attributes.Assets.Add(OmniPBR.NormalMap, relativePath);
-            }
-            else if (metalPattern == 4)
-            {
-                p = asset.FindByName(Metal.MetalPatternShader);
-                a = getConnectedAsset(p);
-                if (a != null)
-                {
-                    setNormalMap(a, false);
-                    this.Attributes.Floats.Add(OmniPBR.NormalAmount, (float)normalAmount);
-                }
-            }
-        }
-        this.Attributes.Floats.Add(OmniPBR.MetallicAmount, 0.76f);
-        this.Attributes.Floats.Add(OmniPBR.SpecularAmount, 0.5f);
+        surface.Metallic = 0.76f;
+        surface.Specular = 0.5f;
     }
     private void getMirrorAttributes(Asset asset)
     {
-        setOmniGlass();
-        this.Attributes.Floats.Add(OmniGlass.Ior, 0.0f);
-        Revit.Color color = (asset.FindByName(Mirror.MirrorTintcolor) as AssetPropertyDoubleArray4d).GetValueAsColor();
-        this.Attributes.GfVec3fs.Add(OmniGlass.ReflectionColor, new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f));
+        surface.Glass = true;
+        surface.Ior = 0.0f;
+        surface.ReflectionColor = getColor(asset, Mirror.MirrorTintcolor);
     }
     private void getConcreteAttributes(Asset asset)
     {
-        setOmniPbr();
-        bool setUVs = true;
-        double normalAmount = (asset.FindByName(Concrete.ConcreteBumpAmount) as AssetPropertyDouble).Value;
-        AssetProperty p = asset.FindByName(Concrete.ConcreteColor);
-        Asset a = getConnectedAsset(p);
-        if (a != null)
+        readColor(asset, Concrete.ConcreteColor);
+        surface.ColorMap = surface.ColorMap ?? getMap(asset, Concrete.ConcreteBmMap, "albedo"); // curveball it could also be this
+        float? normalAmount = getFloat(asset, Concrete.ConcreteBumpAmount);
+        switch (getEnumOrIntValue(asset, Concrete.ConcreteFinish))
         {
-            setAlbedoMap(a);
-            setUVs = false;
-        }
-        // curveball it could also be this
-        p = asset.FindByName(Concrete.ConcreteBmMap);
-        a = getConnectedAsset(p);
-        if (a != null && !this.Attributes.Assets.TryGetValue(OmniPBR.AlbedoMap, out string existingAsset))
-        {
-            setAlbedoMap(a);
-            setUVs = false;
-        }
-        Revit.Color color = (asset.FindByName(Concrete.ConcreteColor) as AssetPropertyDoubleArray4d).GetValueAsColor();
-        this.Attributes.GfVec3fs.Add(OmniPBR.AlbedoColor, new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f));
-        Revit.Color tint = (asset.FindByName(Concrete.CommonTintColor) as AssetPropertyDoubleArray4d).GetValueAsColor();
-        bool useTint = (asset.FindByName(Concrete.CommonTintToggle) as AssetPropertyBoolean).Value;
-        if (useTint)
-        {
-            this.Attributes.GfVec3fs.Add(OmniPBR.AlbedoTint, new usd.exporter.revit.GfVec3f(tint.Red / 255f, tint.Green / 255f, tint.Blue / 255f));
-        }
-        int finish = getEnumOrIntValue(asset, Concrete.ConcreteFinish);
-        if (finish == 0)
-        {
-            AssetPropertyString prop = asset.FindByName("broom_straight") as AssetPropertyString;
-            string relativePath = getTexturePath(prop.Value, "normal");
-            this.Attributes.Assets.Add(OmniPBR.NormalMap, relativePath);
-            this.Attributes.Floats.Add(OmniPBR.NormalAmount, (float)normalAmount);
-        }
-        else if (finish == 1)
-        {
-            AssetPropertyString prop = asset.FindByName("broom_curved") as AssetPropertyString;
-            string relativePath = getTexturePath(prop.Value, "normal");
-            this.Attributes.Assets.Add(OmniPBR.NormalMap, relativePath);
-            this.Attributes.Floats.Add(OmniPBR.NormalAmount, (float)normalAmount);
-        } // no 2 no 3??
-        else if (finish == 4)
-        {
-            p = asset.FindByName(Concrete.ConcreteBumpMap);
-            a = getConnectedAsset(p);
-            if (a != null)
-            {
-                setNormalMap(a, false, setUVs);
-                this.Attributes.Floats.Add(OmniPBR.NormalAmount, (float)normalAmount);
-            }
+            case 0:
+                surface.NormalMap = getLibraryMap(asset, "broom_straight", "normal");
+                surface.NormalAmount = normalAmount;
+                break;
+            case 1:
+                surface.NormalMap = getLibraryMap(asset, "broom_curved", "normal");
+                surface.NormalAmount = normalAmount;
+                break;
+            case 4: // no 2 no 3??
+                readNormal(asset, Concrete.ConcreteBumpMap, normalAmount);
+                break;
+            default:
+                break;
         }
     }
     private void getPlasticVinylAttributes(Asset asset)
     {
-        setOmniPbr();
-        bool setUVs = true;
-        int pvType = getEnumOrIntValue(asset, PlasticVinyl.PlasticvinylType);
-        int finish = getEnumOrIntValue(asset, PlasticVinyl.PlasticvinylApplication);
-        AssetProperty p = asset.FindByName(PlasticVinyl.PlasticvinylColor);
-        Revit.Color color = (p as AssetPropertyDoubleArray4d).GetValueAsColor();
-        this.Attributes.GfVec3fs.Add(OmniPBR.AlbedoColor, new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f));
-        Asset a = getConnectedAsset(p);
-        if (a != null)
+        readColor(asset, PlasticVinyl.PlasticvinylColor);
+        readNormal(asset, PlasticVinyl.PlasticvinylBumpMap, getFloat(asset, PlasticVinyl.PlasticvinylBumpAmount));
+        if (getEnumOrIntValue(asset, PlasticVinyl.PlasticvinylType) == 1) // transparent
         {
-            setAlbedoMap(a);
-            setUVs = false;
+            surface.Opacity = 0.5f;
         }
-        double normalAmount = (asset.FindByName(PlasticVinyl.PlasticvinylBumpAmount) as AssetPropertyDouble).Value;
-        p = asset.FindByName(PlasticVinyl.PlasticvinylBumpMap);
-        a = getConnectedAsset(p);
-        if (a != null)
-        {
-            setNormalMap(a, false, setUVs);
-            this.Attributes.Floats.Add(OmniPBR.NormalAmount, (float)normalAmount);
-            setUVs = false;
-        }
-
-        if (pvType == 1) // transparent
-        {
-            this.Attributes.Booleans.Add(OmniPBR.OpacityOn, true);
-            this.Attributes.Floats.Add(OmniPBR.OpacityAmount, 0.5f);
-        }
-
-        if (finish == 1) // glossy
-        {
-            this.Attributes.Floats.Add(OmniPBR.RoughnessAmount, 0.1f);
-        }
-        else if (finish == 2) // matte
-        {
-            this.Attributes.Floats.Add(OmniPBR.RoughnessAmount, 0.9f);
-        }
+        surface.Roughness = fromList(getEnumOrIntValue(asset, PlasticVinyl.PlasticvinylApplication), null, 0.1f, 0.9f); // -, glossy, matte
     }
     private void getStoneAttributes(Asset asset)
     {
-        setOmniPbr();
-        bool setUVs = true;
-        double normalAmount = (asset.FindByName(Stone.StonePatternAmount) as AssetPropertyDouble).Value;
-        AssetProperty p = asset.FindByName(Stone.StoneColor);
-        Asset a = getConnectedAsset(p);
-        if (a != null)
-        {
-            setAlbedoMap(a);
-            setUVs = false;
-        }
-
-        p = asset.FindByName(Stone.StonePatternMap);
-        a = getConnectedAsset(p);
-        if (a != null)
-        {
-            setNormalMap(a, true, setUVs);
-            setUVs = false;
-        }
+        readColor(asset, Stone.StoneColor);
+        readNormal(asset, Stone.StonePatternMap);
     }
     private void getWallPaintAttributes(Asset asset)
     {
-        setOmniPbr();
-        Revit.Color color = (asset.FindByName(WallPaint.WallpaintColor) as AssetPropertyDoubleArray4d).GetValueAsColor();
-        this.Attributes.GfVec3fs.Add(OmniPBR.AlbedoColor, new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f));
-        Revit.Color tint = (asset.FindByName(WallPaint.CommonTintColor) as AssetPropertyDoubleArray4d).GetValueAsColor();
-        bool tintOn = (asset.FindByName(WallPaint.CommonTintToggle) as AssetPropertyBoolean).Value;
-        if (tintOn)
-        {
-            this.Attributes.GfVec3fs.Add(OmniPBR.AlbedoTint, new usd.exporter.revit.GfVec3f(tint.Red / 255f, tint.Green / 255f, tint.Blue / 255f));
-        }
-        int wpFinish = getEnumOrIntValue(asset, WallPaint.WallpaintFinish);
-        if (wpFinish == 0) // flat matte
-        {
-            this.Attributes.Floats.Add(OmniPBR.RoughnessAmount, 0.9f);
-        }
-        else if (wpFinish == 1) // egg shell
-        {
-            this.Attributes.Floats.Add(OmniPBR.RoughnessAmount, 0.8f);
-        }
-        else if (wpFinish == 2) // platinum?
-        {
-            this.Attributes.Floats.Add(OmniPBR.RoughnessAmount, 0.7f);
-        }
-        else if (wpFinish == 3) // pearl
-        {
-            this.Attributes.Floats.Add(OmniPBR.RoughnessAmount, 0.5f);
-        }
-        else if (wpFinish == 4) // semi-gloss
-        {
-            this.Attributes.Floats.Add(OmniPBR.RoughnessAmount, 0.3f);
-        }
-        else if (wpFinish == 5) // gloss
-        {
-            this.Attributes.Floats.Add(OmniPBR.RoughnessAmount, 0.1f);
-        }
+        readColor(asset, WallPaint.WallpaintColor);
+        surface.Roughness = fromList(getEnumOrIntValue(asset, WallPaint.WallpaintFinish), 0.9f, 0.8f, 0.7f, 0.5f, 0.3f, 0.1f); // flat matte, egg shell, platinum, pearl, semi-gloss, gloss
     }
     private void getHardwoodAttributes(Asset asset)
     {
-        setOmniPbr();
-        bool setUVs = true;
-        AssetProperty p = asset.FindByName(Hardwood.HardwoodColor);
-        Asset a = getConnectedAsset(p);
-        if (a != null)
-        {
-            setAlbedoMap(a);
-            setUVs = false;
-        }
-        Revit.Color tint = (asset.FindByName(Hardwood.CommonTintColor) as AssetPropertyDoubleArray4d).GetValueAsColor();
-        this.Attributes.GfVec3fs.Add(OmniPBR.AlbedoTint, new usd.exporter.revit.GfVec3f(tint.Red / 255f, tint.Green / 255f, tint.Blue / 255f));
-        double normalAmount = (asset.FindByName(Hardwood.HardwoodImperfectionsAmount) as AssetPropertyDouble).Value;
-
-        p = asset.FindByName(Hardwood.HardwoodImperfectionsShader);
-        a = getConnectedAsset(p);
-        if (a != null)
-        {
-            setNormalMap(a, false, setUVs);
-            this.Attributes.Floats.Add(OmniPBR.NormalAmount, (float)normalAmount);
-            setUVs = false;
-        }
-        int hw_finish = getEnumOrIntValue(asset, Hardwood.HardwoodFinish);
-        // int hw_application = "hardwood_application";
-        if (hw_finish == 0) // glossy varnish
-        {
-            this.Attributes.Floats.Add(OmniPBR.RoughnessAmount, 0.2f);
-        }
-        else if (hw_finish == 1) // semi gloss
-        {
-            this.Attributes.Floats.Add(OmniPBR.RoughnessAmount, 0.4f);
-        }
-        else if (hw_finish == 2) // satin
-        {
-            this.Attributes.Floats.Add(OmniPBR.RoughnessAmount, 0.6f);
-        }
-        else if (hw_finish == 3) // unfininshed
-        {
-            this.Attributes.Floats.Add(OmniPBR.RoughnessAmount, 0.8f);
-        }
+        readColor(asset, Hardwood.HardwoodColor);
+        readNormal(asset, Hardwood.HardwoodImperfectionsShader, getFloat(asset, Hardwood.HardwoodImperfectionsAmount));
+        surface.Roughness = fromList(getEnumOrIntValue(asset, Hardwood.HardwoodFinish), 0.2f, 0.4f, 0.6f, 0.8f); // glossy varnish, semi gloss, satin, unfinished
     }
     private void getSolidGlassAttributes(Asset asset)
     {
-        setOmniGlass();
-        double roughnessAmount = (asset.FindByName(SolidGlass.SolidglassBumpAmount) as AssetPropertyDouble).Value;
-        AssetProperty p = asset.FindByName(SolidGlass.SolidglassBumpMap);
-        Asset a = getConnectedAsset(p);
-        if (asset != null)
-        {
-            setRoughnessMap(a, true);
-            this.Attributes.Floats.Add(OmniGlass.RoughnessAmount, (float)roughnessAmount);
-        }
-        Revit.Color color = (asset.FindByName(SolidGlass.SolidglassTransmittanceCustomColor) as AssetPropertyDoubleArray4d).GetValueAsColor();
-        this.Attributes.GfVec3fs.Add(OmniGlass.GlassColor, new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f));
-        double ior = (asset.FindByName(SolidGlass.SolidglassRefractionIor) as AssetPropertyDouble).Value;
-        this.Attributes.Floats.Add(OmniGlass.Ior, (float)ior);
+        readGlass(asset, SolidGlass.SolidglassTransmittanceCustomColor);
+        surface.RoughnessMap = getMap(asset, SolidGlass.SolidglassBumpMap, "roughness");
+        surface.Roughness = getFloat(asset, SolidGlass.SolidglassBumpAmount);
+        surface.Ior = getFloat(asset, SolidGlass.SolidglassRefractionIor);
     }
     private void getGlazingAttributes(Asset asset)
     {
-        setOmniGlass();
-        double ior = (asset.FindByName(Glazing.GlazingReflectance) as AssetPropertyDouble).Value;
-        this.Attributes.Floats.Add(OmniGlass.Ior, (float)ior);
-        Revit.Color color = (asset.FindByName(Glazing.GlazingTransmittanceMap) as AssetPropertyDoubleArray4d).GetValueAsColor();
-        this.Attributes.GfVec3fs.Add(OmniGlass.GlassColor, new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f));
+        readGlass(asset, Glazing.GlazingTransmittanceMap);
+        surface.Ior = getFloat(asset, Glazing.GlazingReflectance);
     }
     private void getCeramicAttributes(Asset asset)
     {
-        setOmniPbr();
-        bool setUVs = true;
-        AssetProperty p = asset.FindByName(Ceramic.CeramicColor);
-        Revit.Color color = (p as AssetPropertyDoubleArray4d).GetValueAsColor();
-        this.Attributes.GfVec3fs.Add(OmniPBR.AlbedoColor, new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f));
-        Asset a = getConnectedAsset(p);
-        if (a != null)
-        {
-            setAlbedoMap(a);
-            setUVs = false;
-        }
-        double normalAmount = (asset.FindByName(Ceramic.CeramicPatternAmount) as AssetPropertyDouble).Value;
-        p = asset.FindByName(Ceramic.CeramicPatternMap);
-        a = getConnectedAsset(p);
-        if (a != null)
-        {
-            setNormalMap(a, false, setUVs);
-            this.Attributes.Floats.Add(OmniPBR.NormalAmount, (float)normalAmount);
-            setUVs = false;
-        }
-
-        int ceramicFinish = getEnumOrIntValue(asset, Ceramic.CeramicApplication);
-        if (ceramicFinish == 0) // glossy
-        {
-            this.Attributes.Floats.Add(OmniPBR.RoughnessAmount, 0.1f);
-        }
-        else if (ceramicFinish == 1) // satin
-        {
-            this.Attributes.Floats.Add(OmniPBR.RoughnessAmount, 0.5f);
-        }
-        else if (ceramicFinish == 2) // matte
-        {
-            this.Attributes.Floats.Add(OmniPBR.RoughnessAmount, 0.9f);
-        }
+        readColor(asset, Ceramic.CeramicColor);
+        readNormal(asset, Ceramic.CeramicPatternMap, getFloat(asset, Ceramic.CeramicPatternAmount));
+        surface.Roughness = fromList(getEnumOrIntValue(asset, Ceramic.CeramicApplication), 0.1f, 0.5f, 0.9f); // glossy, satin, matte
     }
     private void getWaterAttributes(Asset asset)
     {
-        setOmniPbr();
-        Revit.Color color = (asset.FindByName(Water.WaterTintColor) as AssetPropertyDoubleArray4d).GetValueAsColor();
-        this.Attributes.GfVec3fs.Add(OmniPBR.AlbedoColor, new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f));
-        Revit.Color tint = (asset.FindByName(Water.CommonTintColor) as AssetPropertyDoubleArray4d).GetValueAsColor();
-        this.Attributes.GfVec3fs.Add(OmniPBR.AlbedoTint, new usd.exporter.revit.GfVec3f(tint.Red / 255f, tint.Green / 255f, tint.Blue / 255f));
-        double normalAmount = (asset.FindByName(Water.WaterBumpAmount) as AssetPropertyDouble).Value;
-        int waterType = getEnumOrIntValue(asset, Water.WaterType);
-        if (waterType == 0) // swimming pool
+        surface.Color = getColor(asset, Water.WaterTintColor);
+        float? normalAmount = getFloat(asset, Water.WaterBumpAmount);
+        switch (getEnumOrIntValue(asset, Water.WaterType))
         {
-            string relativePath = getTexturePath(@"3\Mats\water_swimmingpool_bump.jpg", "normal");
-            this.Attributes.Assets.Add(OmniPBR.NormalMap, relativePath);
-            this.Attributes.Floats.Add(OmniPBR.NormalAmount, (float)normalAmount);
+            case 0: // swimming pool
+                surface.NormalMap = getLibraryMap(@"3\Mats\water_swimmingpool_bump.jpg", "normal");
+                break;
+            case 1: // reflecting pool
+                surface.RoughnessMap = getLibraryMap(@"3\Mats\water_calm.png", "roughness");
+                break;
+            case 2: // stream / river
+            case 3: // pond / lake
+                surface.RoughnessMap = getLibraryMap(@"3\Mats\water_seacalm_rough.jpg", "roughness");
+                surface.NormalMap = getLibraryMap(@"3\Mats\water_seacalm_bump.jpg", "normal");
+                break;
+            case 4: // sea or ocean
+                surface.RoughnessMap = getLibraryMap(@"3\Mats\water_seawavy_rough.jpg", "roughness");
+                surface.NormalMap = getLibraryMap(@"3\Mats\water_seawavy_norm.jpg", "normal");
+                break;
+            default:
+                break;
         }
-        else if (waterType == 1) // reflecting pool
-        {
-            string relativePath = getTexturePath(@"3\Mats\water_calm.png", "roughness");
-            this.Attributes.Assets.Add(OmniPBR.RoughnessMap, relativePath);
-        }
-        else if (waterType == 2 || waterType == 3) // 2 = stream / river; 3 = pond / lake
-        {
-            string roughnessPath = getTexturePath(@"3\Mats\water_seacalm_rough.jpg", "roughness");
-            this.Attributes.Assets.Add(OmniPBR.RoughnessMap, roughnessPath);
-            string normalPath = getTexturePath(@"3\Mats\water_seacalm_bump.jpg", "normal");
-            this.Attributes.Assets.Add(OmniPBR.NormalMap, normalPath);
-            this.Attributes.Floats.Add(OmniPBR.NormalAmount, (float)normalAmount);
-        }
-        else if (waterType == 4) // sea or ocean
-        {
-            string roughnessPath = getTexturePath(@"3\Mats\water_seawavy_rough.jpg", "roughness");
-            this.Attributes.Assets.Add(OmniPBR.RoughnessMap, roughnessPath);
-            string normalPath = getTexturePath(@"3\Mats\water_seawavy_norm.jpg", "normal");
-            this.Attributes.Assets.Add(OmniPBR.NormalMap, normalPath);
-            this.Attributes.Floats.Add(OmniPBR.NormalAmount, (float)normalAmount);
-        }
-        this.Attributes.Floats.Add(OmniPBR.OpacityAmount, 0.25f);
-        this.Attributes.Booleans.Add(OmniPBR.OpacityOn, true);
+        surface.NormalAmount = (surface.NormalMap == null) ? null : normalAmount;
+        surface.Opacity = 0.25f;
     }
     private void getMetallicPaintAttributes(Asset asset)
     {
-        setOmniPbr();
-        Revit.Color color = (asset.FindByName(MetallicPaint.MetallicpaintBaseColor) as AssetPropertyDoubleArray4d).GetValueAsColor();
-        this.Attributes.GfVec3fs.Add(OmniPBR.AlbedoColor, new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f));
-        int fleck = getEnumOrIntValue(asset, MetallicPaint.MetallicpaintFlecks);
-        if (fleck == 1)
+        readColor(asset, MetallicPaint.MetallicpaintBaseColor);
+        if (getEnumOrIntValue(asset, MetallicPaint.MetallicpaintFlecks) == 1)
         {
-            string relativePath = getTexturePath(@"3\Mats\Finishes.Painting.Paint.FLaking.Bump.jpg", "metallic");
-            this.Attributes.Assets.Add(OmniPBR.MetallicMap, relativePath);
+            surface.MetallicMap = getLibraryMap(@"3\Mats\Finishes.Painting.Paint.FLaking.Bump.jpg", "metallic");
         }
+        if (getEnumOrIntValue(asset, MetallicPaint.MetallicpaintFinish) == 1)
+        {
+            surface.Roughness = getFloat(asset, MetallicPaint.MetallicpaintTopcoatGlossy);
+        }
+    }
 
-        int finish = getEnumOrIntValue(asset, MetallicPaint.MetallicpaintFinish);
-        if (finish == 1)
-        {
-            double roughness = (asset.FindByName(MetallicPaint.MetallicpaintTopcoatGlossy) as AssetPropertyDouble).Value;
-            this.Attributes.Floats.Add(OmniPBR.RoughnessAmount, (float)roughness);
-        }
+    private static float? fromList(int index, params float?[] values)
+    {
+        return (index >= 0 && index < values.Length) ? values[index] : null;
     }
 
     private static int getEnumOrIntValue(Asset a, string prop)
@@ -1346,6 +958,69 @@ internal class Material : Prim
     }
 }
 
+// Image of a surface with its own transform (feet -> texture space)
+internal class SurfaceMap
+{
+    public string Path;
+    public string SourceFile;
+    public bool HasTransform;
+    public usd.exporter.revit.GfVec2f Translate;
+    public usd.exporter.revit.GfVec2f Scale;
+    public float Rotate;
+
+    public SurfaceMap(string path, string sourceFile)
+    {
+        Path = path;
+        SourceFile = sourceFile;
+    }
+}
+
+// What is known about the surface of a material, independent of the shaders it is written to. Colors are linear.
+internal class SurfaceDescription
+{
+    public bool Glass;
+    public usd.exporter.revit.GfVec3f? Color;
+    public usd.exporter.revit.GfVec3f? Tint;
+    public usd.exporter.revit.GfVec3f? ReflectionColor;
+    public usd.exporter.revit.GfVec3f? EmissiveColor;
+    public SurfaceMap ColorMap;
+    public SurfaceMap NormalMap;
+    public SurfaceMap RoughnessMap;
+    public SurfaceMap MetallicMap;
+    public SurfaceMap OpacityMap;
+    public SurfaceMap EmissiveMap;
+    public float? NormalAmount;
+    public float? Roughness;
+    public float? Metallic;
+    public float? Specular;
+    public float? Opacity;
+    public float? Ior;
+    public float? Depth;
+    public float? EmissiveIntensity;
+
+    public override string ToString()
+    {
+        List<string> values = new List<string>() { Glass ? "glass" : "pbr" };
+        foreach (System.Reflection.FieldInfo field in GetType().GetFields())
+        {
+            object value = field.GetValue(this);
+            if (value is usd.exporter.revit.GfVec3f v)
+            {
+                values.Add(FormattableString.Invariant($"{field.Name} {v.x:0.####} {v.y:0.####} {v.z:0.####}"));
+            }
+            else if (value is SurfaceMap map)
+            {
+                values.Add(FormattableString.Invariant($"{field.Name} \"{map.SourceFile}\" scale {map.Scale.x:0.####} {map.Scale.y:0.####} offset {map.Translate.x:0.####} {map.Translate.y:0.####} rotate {map.Rotate:0.##}"));
+            }
+            else if (value is float f)
+            {
+                values.Add(FormattableString.Invariant($"{field.Name} {f:0.####}"));
+            }
+        }
+        return string.Join(", ", values);
+    }
+}
+
 internal class MaterialAttributes
 {
     public Dictionary<string, bool> Booleans = new Dictionary<string, bool>();
@@ -1354,6 +1029,14 @@ internal class MaterialAttributes
     public Dictionary<string, usd.exporter.revit.GfVec2f> GfVec2fs = new Dictionary<string, usd.exporter.revit.GfVec2f>();
     public Dictionary<string, usd.exporter.revit.GfVec3f> GfVec3fs = new Dictionary<string, usd.exporter.revit.GfVec3f>();
     public Dictionary<string, string> Assets = new Dictionary<string, string>();
+    // key of the map -> its transform, in the order the maps were added (the color map is the first)
+    public Dictionary<string, SurfaceMap> Transforms = new Dictionary<string, SurfaceMap>();
+    // opacity of glass in UsdPreviewSurface
+    public float? PreviewOpacity;
+
+    // UsdPreviewSurface texture shaders of the maps
+    private static readonly Dictionary<string, string> previewTextures =
+        new Dictionary<string, string>() { { OmniPBR.AlbedoMap, "DiffuseColorTex" }, { OmniPBR.NormalMap, "NormalTex" }, { OmniPBR.RoughnessMap, "RoughnessTex" }, { OmniPBR.MetallicMap, "MetallicTex" }, { OmniPBR.OpacityMap, "OpacityTex" } };
 
     private List<string> alreadyWritten = new List<string>() { OmniGlass.GlassColor, OmniGlass.Ior, OmniGlass.RoughnessAmount, OmniPBR.AlbedoColor, OmniPBR.RoughnessAmount, OmniPBR.OpacityAmount, OmniPBR.OpacityOn, OmniPBR.MetallicAmount };
 
@@ -1393,7 +1076,7 @@ internal class MaterialAttributes
             {
                 continue;
             }
-            usd.exporter.revit.core.createMdlShaderInputColor3f(stageId, materialPath, kvp.Key, usd.exporter.revit.core.sRgbToLinear(kvp.Value));
+            usd.exporter.revit.core.createMdlShaderInputColor3f(stageId, materialPath, kvp.Key, kvp.Value);
         }
         foreach (var kvp in Assets)
         {
@@ -1425,20 +1108,29 @@ internal class MaterialAttributes
                     break;
             }
         }
-        writePreviewTextureTransform(stageId, materialPath);
+        writePreviewTextures(stageId, materialPath);
     }
 
-    // The same texture scale/rotation/translation as the MDL shader, for the UsdPreviewSurface textures
-    private void writePreviewTextureTransform(long stageId, string materialPath)
+    // The transforms, tint and bump strength for the UsdPreviewSurface textures
+    private void writePreviewTextures(long stageId, string materialPath)
     {
-        usd.exporter.revit.GfVec2f scale = GfVec2fs.TryGetValue(OmniPBR.TextureScale, out usd.exporter.revit.GfVec2f s) ? s : new usd.exporter.revit.GfVec2f(1.0f, 1.0f);
-        usd.exporter.revit.GfVec2f translate = GfVec2fs.TryGetValue(OmniPBR.TextureTranslate, out usd.exporter.revit.GfVec2f t) ? t : new usd.exporter.revit.GfVec2f(0.0f, 0.0f);
-        float rotate = Floats.TryGetValue(OmniPBR.TextureRotation, out float r) ? r : 0.0f;
-        if (scale.x == 1.0f && scale.y == 1.0f && translate.x == 0.0f && translate.y == 0.0f && rotate == 0.0f)
+        foreach (KeyValuePair<string, SurfaceMap> pair in Transforms)
         {
-            return;
+            SurfaceMap map = pair.Value;
+            bool identity = map.Scale.x == 1.0f && map.Scale.y == 1.0f && map.Translate.x == 0.0f && map.Translate.y == 0.0f && map.Rotate == 0.0f;
+            if (!identity && previewTextures.TryGetValue(pair.Key, out string texture))
+            {
+                usd.exporter.revit.core.addTextureTransformToPreviewSurface(stageId, materialPath, texture, map.Scale, map.Rotate, map.Translate);
+            }
         }
-        usd.exporter.revit.core.addTextureTransformToPreviewSurface(stageId, materialPath, scale, rotate, translate);
+        if (Assets.ContainsKey(OmniPBR.AlbedoMap) && GfVec3fs.TryGetValue(OmniPBR.AlbedoTint, out usd.exporter.revit.GfVec3f tint))
+        {
+            usd.exporter.revit.core.scalePreviewTexture(stageId, materialPath, previewTextures[OmniPBR.AlbedoMap], new usd.exporter.revit.GfVec4f(tint.x, tint.y, tint.z, 1.0f));
+        }
+        if (Assets.ContainsKey(OmniPBR.NormalMap) && Floats.TryGetValue(OmniPBR.NormalAmount, out float amount))
+        {
+            usd.exporter.revit.core.scalePreviewTexture(stageId, materialPath, previewTextures[OmniPBR.NormalMap], new usd.exporter.revit.GfVec4f(amount, amount, 1.0f, 1.0f));
+        }
     }
 
     // Authors the emissive color to both the OmniPBR MDL shader and the UsdPreviewSurface shader so self-illuminated
@@ -1451,7 +1143,7 @@ internal class MaterialAttributes
         }
         usd.exporter.revit.GfVec3f color = GfVec3fs.TryGetValue(OmniPBR.EmissiveColor, out usd.exporter.revit.GfVec3f emissiveColor) ? emissiveColor : new usd.exporter.revit.GfVec3f(1.0f, 1.0f, 1.0f);
         float intensity = Floats.TryGetValue(OmniPBR.EmissiveIntensity, out float emissiveIntensity) ? emissiveIntensity : 0.0f;
-        return usd.exporter.revit.core.addEmissiveColorToPbrMaterial(stageId, materialPath, usd.exporter.revit.core.sRgbToLinear(color), intensity);
+        return usd.exporter.revit.core.addEmissiveColorToPbrMaterial(stageId, materialPath, color, intensity);
     }
 }
 

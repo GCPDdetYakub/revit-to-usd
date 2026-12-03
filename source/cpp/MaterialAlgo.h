@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: usd_exporter_revit_core_addTextureTransformToPreviewSurface
+// Modified by GCPD, 2026: usd_exporter_revit_core_addTextureTransformToPreviewSurface; scalePreviewTexture, setMaterialOpacity
 //
 #pragma once
 
@@ -475,17 +475,28 @@ extern "C"
     USD_EXPORTER_REVIT_API bool usd_exporter_revit_core_addOpacityTextureToPbrMaterial(const long int stage_id, const char* material_path, const char* texture_path);
 
     /**
-     * GCPD, 2026: adds a UsdTransform2d shader ("StTransform") between the "PrimST" primvar reader and the "st" input
-     * of every UsdUVTexture shader of the material (UsdPreviewSurface network). Call after the textures were added.
+     * GCPD, 2026: adds a UsdTransform2d shader ("<texture_name>Transform") between the "PrimST" primvar reader and the "st"
+     * input of a UsdUVTexture shader of the material (UsdPreviewSurface network). Call after the textures were added.
      *
      * @param stage_id          Stage Id.
      * @param material_path     The UsdShadeMaterial prim
+     * @param texture_name      Name of the UsdUVTexture shader ("DiffuseColorTex", "NormalTex"...)
      * @param scale             UV scale (same as the MDL texture_scale)
      * @param rotation          Rotation in degrees (same as the MDL texture_rotate)
      * @param translation       UV translation (same as the MDL texture_translate)
-     * @returns Whether the transform was added (false if the material has no preview textures)
+     * @returns Whether the transform was added (false if the material has no such texture)
      */
-    USD_EXPORTER_REVIT_API bool usd_exporter_revit_core_addTextureTransformToPreviewSurface(const long int stage_id, const char* material_path, const pxr::GfVec2f scale, const float rotation, const pxr::GfVec2f translation);
+    USD_EXPORTER_REVIT_API bool usd_exporter_revit_core_addTextureTransformToPreviewSurface(const long int stage_id, const char* material_path, const char* texture_name, const pxr::GfVec2f scale, const float rotation, const pxr::GfVec2f translation);
+
+    /**
+     * GCPD, 2026: multiplies the result of a UsdUVTexture shader of the material (its "scale" and "bias") by a factor: tint, bump strength.
+     */
+    USD_EXPORTER_REVIT_API bool usd_exporter_revit_core_scalePreviewTexture(const long int stage_id, const char* material_path, const char* texture_name, const pxr::GfVec4f factor);
+
+    /**
+     * GCPD, 2026: sets the "Opacity" input of the material interface.
+     */
+    USD_EXPORTER_REVIT_API bool usd_exporter_revit_core_setMaterialOpacity(const long int stage_id, const char* material_path, const float opacity);
 
     /**
      * Defines a UsdShadeMaterial and connected UsdShadeShaders using OmniGlass.mdl and UsdPreviewSurface with the specified input attributes.
