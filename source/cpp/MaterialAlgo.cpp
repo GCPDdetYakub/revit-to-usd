@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: UsdPrimvarReader varname authored as string (UsdPreviewSurface spec); UsdTransform2d for preview textures; scale and bias of normal textures; scalePreviewTexture, setMaterialOpacity
+// Modified by GCPD, 2026: UsdPrimvarReader varname authored as string (UsdPreviewSurface spec); UsdTransform2d for preview textures; scale and bias of normal textures; scalePreviewTexture, setMaterialOpacity; rotation before a non-uniform scale
 //
 #include "MaterialAlgo.h"
 
@@ -1519,7 +1519,8 @@ extern "C"
 
     // GCPD, 2026: UsdTransform2d between PrimST and the "st" input of a UsdUVTexture of the material, so that the
     // UsdPreviewSurface network gets the texture scale/rotation/translation of the map.
-    // UsdTransform2d: result = in * scale, rotated by rotation (degrees, counter-clockwise), then + translation.
+    // Revit turns the image in real units and scales it after that. UsdTransform2d scales first, so a rotation with a
+    // non-uniform scale needs a shader of its own before the scale and the translation.
     USD_EXPORTER_REVIT_API bool usd_exporter_revit_core_addTextureTransformToPreviewSurface(const long int stage_id, const char* material_path, const char* texture_name, const pxr::GfVec2f scale, const float rotation, const pxr::GfVec2f translation)
     {
         pxr::UsdStagePtr stage = usd::exporter::revit::core::stageCache.findStageFromId(stage_id);
@@ -1538,9 +1539,19 @@ extern "C"
 
         pxr::UsdShadeShader transformShader = pxr::UsdShadeShader::Define(stage, materialPath.AppendChild(pxr::TfToken(std::string(texture_name) + "Transform")));
         transformShader.CreateIdAttr(pxr::VtValue(pxr::TfToken("UsdTransform2d")));
-        transformShader.CreateInput(pxr::TfToken("in"), pxr::SdfValueTypeNames->Float2).ConnectToSource(stShader.GetOutput(pxr::TfToken("result")));
+        pxr::UsdShadeOutput stOutput = stShader.GetOutput(pxr::TfToken("result"));
+        const bool rotateFirst = rotation != 0.0f && scale[0] != scale[1];
+        if (rotateFirst)
+        {
+            pxr::UsdShadeShader rotateShader = pxr::UsdShadeShader::Define(stage, materialPath.AppendChild(pxr::TfToken(std::string(texture_name) + "Rotation")));
+            rotateShader.CreateIdAttr(pxr::VtValue(pxr::TfToken("UsdTransform2d")));
+            rotateShader.CreateInput(pxr::TfToken("in"), pxr::SdfValueTypeNames->Float2).ConnectToSource(stOutput);
+            rotateShader.CreateInput(pxr::TfToken("rotation"), pxr::SdfValueTypeNames->Float).Set(rotation);
+            stOutput = rotateShader.CreateOutput(pxr::TfToken("result"), pxr::SdfValueTypeNames->Float2);
+        }
+        transformShader.CreateInput(pxr::TfToken("in"), pxr::SdfValueTypeNames->Float2).ConnectToSource(stOutput);
         transformShader.CreateInput(pxr::TfToken("scale"), pxr::SdfValueTypeNames->Float2).Set(scale);
-        transformShader.CreateInput(pxr::TfToken("rotation"), pxr::SdfValueTypeNames->Float).Set(rotation);
+        transformShader.CreateInput(pxr::TfToken("rotation"), pxr::SdfValueTypeNames->Float).Set(rotateFirst ? 0.0f : rotation);
         transformShader.CreateInput(pxr::TfToken("translation"), pxr::SdfValueTypeNames->Float2).Set(translation);
         pxr::UsdShadeOutput transformOutput = transformShader.CreateOutput(pxr::TfToken("result"), pxr::SdfValueTypeNames->Float2);
         texShader.CreateInput(pxr::TfToken("st"), pxr::SdfValueTypeNames->Float2).ConnectToSource(transformOutput);

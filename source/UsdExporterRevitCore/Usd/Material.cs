@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps
+// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps; direction of the texture rotation
 //
 using System;
 using System.Collections.Generic;
@@ -402,7 +402,8 @@ internal class Material : Prim
             Attributes.GfVec2fs.Add(OmniPBR.TextureScale, first.Scale);
             if (!first.Rotate.Equals(0f))
             {
-                Attributes.Floats.Add(OmniPBR.TextureRotation, first.Rotate);
+                // Revit turns the image clockwise, MDL counter-clockwise
+                Attributes.Floats.Add(OmniPBR.TextureRotation, -first.Rotate);
             }
         }
     }

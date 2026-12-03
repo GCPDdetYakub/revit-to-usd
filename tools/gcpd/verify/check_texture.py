@@ -85,7 +85,11 @@ def main(argv):
         tex = [s for s in shaders.values() if s.GetShaderId() == "UsdUVTexture"]
         if not tex and sc is None:
             continue
-        t2d = shaders.get("StTransform")
+        # the maps have their own transforms; MDL uses the one of the color map, otherwise of the first map
+        names = ["%s%s" % (n, "Transform") for n in ["DiffuseColorTex"] + [t.GetPrim().GetName() for t in tex]]
+        t2d = next((shaders[n] for n in names + ["StTransform"] if n in shaders), None)
+        turn = shaders.get(t2d.GetPrim().GetName().replace("Transform", "Rotation")) if t2d else None
+        prot = (get(turn, "rotation") or 0) + (get(t2d, "rotation") or 0)
         psc = get(t2d, "scale")
         k = st_per_metre(stage, bound.get(prim.GetPath(), []))
         print("\n%s%s" % (prim.GetName(), " (%s)" % name if name else ""))
@@ -98,7 +102,7 @@ def main(argv):
             mm = tuple(1000.0 / (s[i] * k) if k and s[i] else float("nan") for i in (0, 1))
             sizes[label] = mm
             print("  %-8s scale=(%.5f, %.5f) tile=%.1f x %.1f mm" % (label, s[0], s[1], mm[0], mm[1]))
-        print("  MDL translate=%s rotate=%s | preview translation=%s rotation=%s" % (tr, rot, get(t2d, "translation"), get(t2d, "rotation")))
+        print("  MDL translate=%s rotate=%s | preview translation=%s rotation=%s" % (tr, rot, get(t2d, "translation"), prot))
         problems = []
         if "MDL" in sizes and "preview" in sizes and max(abs(sizes["MDL"][i] - sizes["preview"][i]) for i in (0, 1)) > tol:
             problems.append("MDL and preview differ")
@@ -108,7 +112,8 @@ def main(argv):
                     problems.append("%s differs from Revit %s" % (label, expect))
         if t2d and tr is not None and get(t2d, "translation") is not None and tuple(tr) != tuple(get(t2d, "translation")):
             problems.append("translation differs")
-        if t2d and (rot or 0) != (get(t2d, "rotation") or 0):
+        # the directions are opposite: MDL turns the image counter-clockwise, UsdTransform2d clockwise
+        if t2d and (rot or 0) != -prot:
             problems.append("rotation differs")
         fails += 1 if problems else 0
         print("  result: %s" % ("OK" if not problems else "; ".join(problems)))
