@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: no color fill schemes in Revit 2021 (ColorFillScheme is not public in its API); unique texture folder per material; one material binding for the main model and links
+// Modified by GCPD, 2026: no color fill schemes in Revit 2021 (ColorFillScheme is not public in its API); unique texture folder per material; one material binding for the main model and links; color of elements without a material
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Visual;
@@ -202,13 +202,35 @@ internal static class MaterialManager
 
         foreach (Prim p in fromLooks.Children)
         {
-            if (p is Material mat && mat.Id < 0 && mat.Name != "default_mat")
+            if (p is Material mat && mat.Id < 0 && mat.Id > FirstColorId && mat.Name != "default_mat")
             {
                 Material copy = CopyMaterial(mat.Id, fromStageId, toStageId);
                 materials.Add(mat.Name, copy);
             }
         }
         return materials;
+    }
+
+    // ids of the materials made of a color are below this one: Revit ids are positive, the ids of color schemes are -255255255..0
+    private const long FirstColorId = -1000000000;
+
+    // Material id for an element without a material, by the color Revit shows it with. -1 (default_mat) when there is no color.
+    public static long GetColorMaterial(Stage stage, Color color, double transparency)
+    {
+        if (color == null || !color.IsValid)
+        {
+            return -1;
+        }
+        int percent = Math.Max(0, Math.Min(100, (int)Math.Round(transparency * 100)));
+        long id = FirstColorId - (((long)percent << 24) | ((long)color.Red << 16) | ((long)color.Green << 8) | color.Blue);
+        if (GetMaterial(stage.MaterialStageId, id) == null)
+        {
+            string name = $"color_{color.Red}_{color.Green}_{color.Blue}" + (percent > 0 ? $"_t{percent}" : string.Empty);
+            Prim looks = getLooks(ExportManager.GetStage(stage.MaterialStageId).Default);
+            CacheMaterial(stage.MaterialStageId, id, new Material(looks.StageId, looks, name, id, color, percent / 100.0));
+            usd.exporter.revit.log.info($"[MATERIAL] {id} \"{name}\" | color of elements without a material");
+        }
+        return id;
     }
 
     public static Material GetMaterial(long stageId, long materialId)

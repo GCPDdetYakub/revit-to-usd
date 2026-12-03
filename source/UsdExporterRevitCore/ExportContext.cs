@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms; separate prototypes for mirrored instances; skipped and nested links restore the state of their parent; categories by BuiltInCategory; one path for the main model and links, nested links at any depth
+// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms; separate prototypes for mirrored instances; skipped and nested links restore the state of their parent; categories by BuiltInCategory; one path for the main model and links, nested links at any depth; color of elements without a material
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Lighting;
@@ -19,7 +19,7 @@ internal class ExportContext : IExportContext, IDisposable
     private Prim _prim = null;
     private Element _element = null;
     private double _area = 0;
-    private ElementId _materialId = null;
+    private long _materialId = -1;
     private Stage _stage = null;
     private Document _doc = null;
     bool inLink = false;
@@ -583,19 +583,22 @@ internal class ExportContext : IExportContext, IDisposable
     public void OnMaterial(MaterialNode node)
     {
         // _materialId is assigned to the mesh data during OnPolymesh
-        _materialId = node.MaterialId;
+        _materialId = node.MaterialId.GetValue();
+        if (_materialId < 0)
+        {
+            _materialId = MaterialManager.GetColorMaterial(_stage, node.Color, node.Transparency);
+        }
 #if DEBUG && EXPORT_CONTEXT
-        usd.exporter.revit.log.info($"{_materialId.GetValue()}");
+        usd.exporter.revit.log.info($"{_materialId}");
 #endif
 
-        MaterialManager.UseMaterial(_stage.MaterialStageId, _materialId.GetValue());
+        MaterialManager.UseMaterial(_stage.MaterialStageId, _materialId);
 
         if (ExportManager.IsCylinder(_element))
         {
-            long materialIdValue = _materialId.GetValue();
             foreach (Cylinder c in _prim.Children.OfType<Cylinder>())
             {
-                c.MaterialId = materialIdValue;
+                c.MaterialId = _materialId;
             }
         }
     }
@@ -679,7 +682,7 @@ internal class ExportContext : IExportContext, IDisposable
             normals.AddRange(node.GetNormals());
         }
 
-        long materialId = _materialId.GetValue();
+        long materialId = _materialId;
         double area = 0;
         if (materialId < 0)
         {

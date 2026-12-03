@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log
+// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material
 //
 using System;
 using System.Collections.Generic;
@@ -96,6 +96,18 @@ internal class Material : Prim
         Attributes.GfVec3fs.Add(OmniGlass.GlassColor, usd.exporter.revit.core.sRgbToLinear(new usd.exporter.revit.GfVec3f(color.Red / 255f, color.Green / 255f, color.Blue / 255f)));
         Attributes.Floats.Add(OmniGlass.Ior, 1.0f);
         Attributes.Floats.Add(OmniGlass.OpacityAmount, 0.0f);
+    }
+
+    // constructor for elements without a material: the color Revit shows them with
+    public Material(long stageId, Prim parent, string name, long materialId, Color color, double transparency) : base(stageId, name, parent)
+    {
+        PrimType = PrimType.Material;
+        Kind = PrimKind.None;
+        Id = materialId;
+        Attributes = new MaterialAttributes();
+        surface = new SurfaceDescription();
+        setShading(color, transparency);
+        applySurface();
     }
 
     // constructor for drawings
