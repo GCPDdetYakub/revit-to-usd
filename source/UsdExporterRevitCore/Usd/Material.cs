@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface
+// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance
 //
 using System;
 using System.Collections.Generic;
@@ -795,7 +795,13 @@ internal class Material : Prim
     private void getGlazingAttributes(Asset asset)
     {
         readGlass(asset, Glazing.GlazingTransmittanceMap);
-        surface.Ior = getFloat(asset, Glazing.GlazingReflectance);
+        float? reflectance = getFloat(asset, Glazing.GlazingReflectance);
+        if (reflectance.HasValue)
+        {
+            // Fresnel: reflectance at normal incidence = ((ior - 1) / (ior + 1))^2; the shaders accept 1..4
+            double root = Math.Sqrt(clamp(reflectance.Value, 0.0f, 0.36f));
+            surface.Ior = (float)((1 + root) / (1 - root));
+        }
     }
     private void getCeramicAttributes(Asset asset)
     {
