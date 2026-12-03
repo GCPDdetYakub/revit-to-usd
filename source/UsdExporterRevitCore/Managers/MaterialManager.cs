@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: no color fill schemes in Revit 2021 (ColorFillScheme is not public in its API); unique texture folder per material; one material binding for the main model and links; color of elements without a material
+// Modified by GCPD, 2026: no color fill schemes in Revit 2021 (ColorFillScheme is not public in its API); unique texture folder per material; one material binding for the main model and links; color of elements without a material; normal maps from height maps
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Visual;
@@ -58,6 +58,7 @@ internal static class MaterialManager
         stageMaterials = new Dictionary<long, Dictionary<long, Material>>();
         stageMaterialPaths = new Dictionary<long, Dictionary<long, string>>();
         textureFiles = new Dictionary<string, string>();
+        NormalMap.Initialize();
     }
 
     public static void ProcessMaterials(Document doc, Prim rootPrim)
@@ -347,6 +348,7 @@ internal static class MaterialManager
 
     private static bool copy(string fromPath, string toPath)
     {
+        NormalMap.Create(fromPath);
         if (!File.Exists(fromPath))
         {
             usd.exporter.revit.log.warning($"Source file does not exist: \"{fromPath}\"");

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance
+// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps
 //
 using System;
 using System.Collections.Generic;
@@ -344,6 +344,7 @@ internal class Material : Prim
     // The only place where the description of the surface becomes inputs of the shaders. All colors are linear.
     private void applySurface()
     {
+        convertHeightMap(surface.NormalMap);
         usd.exporter.revit.GfVec3f? tinted = null;
         if (surface.Color != null || surface.Tint != null)
         {
@@ -404,6 +405,18 @@ internal class Material : Prim
                 Attributes.Floats.Add(OmniPBR.TextureRotation, first.Rotate);
             }
         }
+    }
+
+    // A height map is replaced by a normal map made from it
+    private void convertHeightMap(SurfaceMap map)
+    {
+        if (map == null || !NormalMap.IsHeight(map.SourceFile))
+        {
+            return;
+        }
+        Textures.Remove(this.TextureFolderAbsolute + System.IO.Path.GetFileName(map.Path));
+        map.Path = addTexture(NormalMap.Plan(map.SourceFile, map.DepthX, map.DepthY), "normal");
+        map.SourceFile += " (height)";
     }
 
     private static readonly usd.exporter.revit.GfVec3f white = new usd.exporter.revit.GfVec3f(1f, 1f, 1f);
@@ -623,7 +636,22 @@ internal class Material : Prim
         if (surface.NormalMap != null)
         {
             Asset connected = getConnectedAsset(asset.FindByName(name));
-            surface.NormalAmount = amount ?? (float)((connected.FindByName("unifiedbitmap_RGBAmount") as AssetPropertyDouble)?.Value ?? (connected.FindByName("bumpmap_Depth") as AssetPropertyDistance)?.Value ?? 1.0);
+            double? imageAmount = (connected.FindByName("unifiedbitmap_RGBAmount") as AssetPropertyDouble)?.Value;
+            if (NormalMap.IsHeight(surface.NormalMap.SourceFile))
+            {
+                // the depth is a part of the normal map
+                double depth = getFeet(connected, "bumpmap_Depth", 0);
+                if (depth > 0)
+                {
+                    surface.NormalMap.DepthX = depth * Math.Abs(surface.NormalMap.Scale.x);
+                    surface.NormalMap.DepthY = depth * Math.Abs(surface.NormalMap.Scale.y);
+                }
+            }
+            else
+            {
+                imageAmount = imageAmount ?? (connected.FindByName("bumpmap_NormalScale") as AssetPropertyDouble)?.Value;
+            }
+            surface.NormalAmount = amount ?? (float)(imageAmount ?? 1.0);
         }
     }
 
@@ -985,6 +1013,9 @@ internal class SurfaceMap
     public usd.exporter.revit.GfVec2f Translate;
     public usd.exporter.revit.GfVec2f Scale;
     public float Rotate;
+    // depth of a height map as a part of the size of the image; 1 % when Revit gives only a relative amount
+    public double DepthX = 0.01;
+    public double DepthY = 0.01;
 
     public SurfaceMap(string path, string sourceFile)
     {
