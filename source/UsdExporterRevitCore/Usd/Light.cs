@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: default light in feet like all the other lights
+// Modified by GCPD, 2026: default light in feet like all the other lights; IES data as text or packed bytes
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Lighting;
@@ -131,10 +131,15 @@ internal class Light : Prim
         if (dist is PhotometricWebLightDistribution)
         {
             PhotometricWebLightDistribution photo = dist as PhotometricWebLightDistribution;
-            IesFileName = photo.PhotometricWebFile;
+            IesFileName = System.IO.Path.GetFileName(photo.PhotometricWebFile ?? string.Empty);
             if (!string.IsNullOrEmpty(IesFileName))
             {
-                IesData = Encoding.Unicode.GetBytes((a.FindByName(LightAsset.LightProfileCacheData) as AssetPropertyString).Value);
+                IesData = getIesData((a?.FindByName(LightAsset.LightProfileCacheData) as AssetPropertyString)?.Value);
+                if (IesData == null)
+                {
+                    usd.exporter.revit.log.warning($"No IES data of \"{IesFileName}\" in light \"{Name}\", the profile is not exported");
+                    IesFileName = string.Empty;
+                }
             }
             double tilt = photo.TiltAngle; // radians with +90 degrees pointing down
             TiltAngle = (tilt * 180.0 / Math.PI) - 180.0;
@@ -204,6 +209,24 @@ internal class Light : Prim
             double width = rectangle.EmitWidth; // feet
             Shape = new UsdRectangleLight((float)length, (float)width);
         }
+    }
+
+    // Every IES file has a "TILT=" line. Revit gives it as text or as bytes packed two per character.
+    private static byte[] getIesData(string value)
+    {
+        if (string.IsNullOrEmpty(value))
+        {
+            return null;
+        }
+        byte[] packed = Encoding.Unicode.GetBytes(value);
+        foreach (byte[] data in new byte[][] { packed, Encoding.UTF8.GetBytes(value) })
+        {
+            if (Encoding.ASCII.GetString(data).Contains("TILT="))
+            {
+                return data;
+            }
+        }
+        return null;
     }
 
     private static class LightAsset
