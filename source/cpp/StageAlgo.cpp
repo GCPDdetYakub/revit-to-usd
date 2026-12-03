@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: convert USDZ staging paths to/from UTF-8 explicitly
+// Modified by GCPD, 2026: convert USDZ staging paths to/from UTF-8 explicitly; sizes of lights are converted to the units of the stage
 //
 #include "StageAlgo.h"
 
@@ -24,6 +24,10 @@
 #include <pxr/usd/usdGeom/metrics.h>
 #include <pxr/usd/usdGeom/pointBased.h>
 #include <pxr/usd/usdGeom/tokens.h>
+#include <pxr/usd/usdLux/cylinderLight.h>
+#include <pxr/usd/usdLux/diskLight.h>
+#include <pxr/usd/usdLux/rectLight.h>
+#include <pxr/usd/usdLux/sphereLight.h>
 #include <pxr/usd/usdPhysics/metrics.h>
 #include <pxr/usd/usdGeom/xformCommonAPI.h>
 #include <pxr/usd/usdGeom/xformable.h>
@@ -561,6 +565,34 @@ bool convertMetersPerUnit(UsdStagePtr stage, const double metersPerUnit)
                 }
             }
         }
+        // Scale the sizes of lights
+        auto scaleLightSize = [scaleFactor](const UsdAttribute& attr)
+        {
+            float size;
+            if (attr && attr.HasAuthoredValue() && attr.Get(&size))
+            {
+                attr.Set(static_cast<float>(size * scaleFactor));
+            }
+        };
+        if (UsdLuxSphereLight light = UsdLuxSphereLight(prim))
+        {
+            scaleLightSize(light.GetRadiusAttr());
+        }
+        else if (UsdLuxDiskLight light = UsdLuxDiskLight(prim))
+        {
+            scaleLightSize(light.GetRadiusAttr());
+        }
+        else if (UsdLuxCylinderLight light = UsdLuxCylinderLight(prim))
+        {
+            scaleLightSize(light.GetLengthAttr());
+            scaleLightSize(light.GetRadiusAttr());
+        }
+        else if (UsdLuxRectLight light = UsdLuxRectLight(prim))
+        {
+            scaleLightSize(light.GetWidthAttr());
+            scaleLightSize(light.GetHeightAttr());
+        }
+
         // Scale cylinder
         if (prim.IsA<UsdGeomCylinder>())
         {

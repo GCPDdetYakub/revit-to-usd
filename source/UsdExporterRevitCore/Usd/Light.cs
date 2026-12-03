@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: default light in feet like all the other lights
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Lighting;
@@ -34,8 +35,7 @@ internal class Light : Prim
     private Light(long stageId, string name, Prim parent) : base(stageId, name + $"_{parent.Children.Count}", parent)
     {
         double radius = 0.0254; // 1" in meters
-        double scale = usd.exporter.revit.core.getGeomLinearUnits(Enum.GetName(typeof(UnitType), ExportManager.Settings.Options.UnitType));
-        radius = radius / scale;
+        radius = radius / ExportManager.REVIT_DEFAULT_MPU; // feet, as everything before the unit conversion of the stage
         Shape = new UsdSphereLight((float)radius);
         Intensity = 14000f;
         Temperature = 3200f;
