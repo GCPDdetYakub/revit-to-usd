@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: ElementId.GetValue() for Revit 2021-2023; no color fill schemes in Revit 2021 (ColorFillScheme is not public in its API); color scheme parameter by id
+// Modified by GCPD, 2026: ElementId.GetValue() for Revit 2021-2023; no color fill schemes in Revit 2021 (ColorFillScheme is not public in its API); color scheme parameter by id; one path for the main model and links
 //
 using System;
 using System.Collections.Generic;
@@ -61,16 +61,23 @@ internal static class SpatialElements
         _schemeParam = ElementId.InvalidElementId;
     }
 
-    public static void ExportSpatialElements<T>(Document doc, Prim rootPrim, View3D view, RevitLinkInstance linkInstance = null)
+    public static void Export(Document doc, Stage stage, View3D view, Transform t = null)
     {
-        Transform t = null;
-        Link link = null;
-        if (linkInstance != null)
+        if (ExportManager.Settings.Options.IncludeRooms)
         {
-            link = ExportManager.TryGetLink(linkInstance.Id.GetValue());
-            t = linkInstance.GetTransform();
+            SetSchemeValues<Autodesk.Revit.DB.Architecture.Room>(doc);
+            ExportSpatialElements<Autodesk.Revit.DB.Architecture.Room>(doc, stage, view, t);
         }
+        if (ExportManager.Settings.Options.IncludeSpaces)
+        {
+            SetSchemeValues<Autodesk.Revit.DB.Mechanical.Space>(doc);
+            ExportSpatialElements<Autodesk.Revit.DB.Mechanical.Space>(doc, stage, view, t);
+        }
+    }
 
+    // stage: the main model or a link; t: transform of the link in the main model (null for the main model)
+    public static void ExportSpatialElements<T>(Document doc, Stage stage, View3D view, Transform t = null)
+    {
         BuiltInCategory category = (typeof(T).Name.Equals("Space")) ? BuiltInCategory.OST_MEPSpaces : BuiltInCategory.OST_Rooms;
         string catName = (category == BuiltInCategory.OST_Rooms) ? "Rooms" : "Spaces";
         List<SpatialElement> elements = new FilteredElementCollector(doc).OfCategory(category).Cast<SpatialElement>().Where(e => e.Area > 0).ToList();
@@ -84,54 +91,22 @@ internal static class SpatialElements
         Scope instances = null;
         Scope categoryScope = null;
 
-        // not a link
-        if (t == null || link == null)
-        {
+        Stage materialStage = ExportManager.GetStage(stage.MaterialStageId);
 #if !REV2021
-            if (_scheme != null)
-            {
-                schemeMaterials = MaterialManager.ProcessColorScheme(ExportManager.MaterialStage.Default, _scheme, catName + "_");
-            }
-#endif
-            Prim geometryRoot = ExportManager.GetGeometryRoot(ExportManager.MainStage);
-            if (geometryRoot.HasChild(UsdPrimNames.Instances))
-            {
-                instances = geometryRoot.GetChild(UsdPrimNames.Instances) as Scope;
-            }
-            else
-            {
-                instances = new Scope(ExportManager.MainStage.Id, UsdPrimNames.Instances, geometryRoot);
-            }
-
-            categoryScope = new Scope(ExportManager.MainStage.Id, catName, instances);
-        }
-        else // is a link
+        if (_scheme != null)
         {
-            Stage linkStage = ExportManager.GetStage(link.StageId);
-            Stage linkMaterialStage = ExportManager.GetStage(link.MaterialStageId);
-#if !REV2021
-            if (_scheme != null)
-            {
-                schemeMaterials = MaterialManager.ProcessColorScheme(linkMaterialStage.Default, _scheme, catName + "_");
-            }
-            else
-#endif
-            {
-                schemeMaterials = MaterialManager.CopySpatialElementMaterials(ExportManager.MaterialStage.Id, link.MaterialStageId);
-            }
-
-            if (linkStage.Default.HasChild(UsdPrimNames.Instances))
-            {
-                instances = linkStage.Default.GetChild(UsdPrimNames.Instances) as Scope;
-            }
-            else
-            {
-                // Create the Instances scope on its parent prim's stage.
-                instances = new Scope(linkStage.Default.StageId, UsdPrimNames.Instances, linkStage.Default);
-            }
-            // Create the category scope on the Instances scope's stage.
-            categoryScope = new Scope(instances.StageId, catName, instances);
+            schemeMaterials = MaterialManager.ProcessColorScheme(materialStage.Default, _scheme, catName + "_");
         }
+        else
+#endif
+            if (materialStage.Id != ExportManager.MaterialStage.Id)
+        {
+            schemeMaterials = MaterialManager.CopySpatialElementMaterials(ExportManager.MaterialStage.Id, materialStage.Id);
+        }
+
+        Prim geometryRoot = ExportManager.GetGeometryRoot(stage);
+        instances = geometryRoot.GetChild(UsdPrimNames.Instances) as Scope ?? new Scope(stage.Id, UsdPrimNames.Instances, geometryRoot);
+        categoryScope = new Scope(stage.Id, catName, instances);
 
         if (elements.Count > 0)
         {
@@ -149,8 +124,7 @@ internal static class SpatialElements
                 }
                 catch (Exception ex)
                 {
-                    string source = linkInstance == null ? "host document" : $"link instance {linkInstance.Id.GetValue()}";
-                    usd.exporter.revit.log.warning($"Skipping {e.GetType().Name} {e.Id.GetValue()} in {source} \"{doc.Title}\" because Revit could not calculate its spatial geometry. {ex}");
+                    usd.exporter.revit.log.warning($"Skipping {e.GetType().Name} {e.Id.GetValue()} in \"{doc.Title}\" because Revit could not calculate its spatial geometry. {ex}");
                     continue;
                 }
                 Xform xform = new Xform(categoryScope.StageId, e.Id.GetValue().ToString(), PrimKind.Component, categoryScope);
@@ -217,16 +191,8 @@ internal static class SpatialElements
 
                 if (data.Count > 0)
                 {
-                    if (t == null || link == null)
-                    {
-                        mesh = new Mesh(xform.StageId, $"Mesh_{matId}", xform, data[0]);
-                        MaterialManager.UseMaterial(ExportManager.MaterialStage.Id, matId);
-                    }
-                    else
-                    {
-                        mesh = new Mesh(xform.StageId, $"Mesh_{matId}", xform, data[0], link.LinkId);
-                        MaterialManager.UseMaterial(link.MaterialStageId, matId);
-                    }
+                    mesh = new Mesh(xform.StageId, $"Mesh_{matId}", xform, data[0]);
+                    MaterialManager.UseMaterial(stage.MaterialStageId, matId);
 
                     for (int i = 1; i < data.Count; i++)
                     {

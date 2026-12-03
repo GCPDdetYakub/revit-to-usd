@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: no color fill schemes in Revit 2021 (ColorFillScheme is not public in its API); unique texture folder per material
+// Modified by GCPD, 2026: no color fill schemes in Revit 2021 (ColorFillScheme is not public in its API); unique texture folder per material; one material binding for the main model and links
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Visual;
@@ -234,11 +234,7 @@ internal static class MaterialManager
 
         Prim fromLooks = getLooks(fromStage.Default);
         Material source = fromLooks.Children.Cast<Material>().Where(m => m.Id == materialId).First(); // assumes material exists...
-        string materialFolderName = (string.IsNullOrEmpty(source.DisplayName)) ? source.Name : source.DisplayName;
-        materialFolderName = materialFolderName.RemoveBadWindowsFilePathChars(); // do SUBSTRING!
-        materialFolderName = (materialFolderName.Length > 25) ? materialFolderName.Substring(0, 25) : materialFolderName;
-        materialFolderName = materialFolderName.TrimEnd();
-        materialFolderName += "_" + source.Id; // same folder name as in the Material constructor
+        string materialFolderName = source.TextureFolderName;
 
         string fromStageFolder = fromStage.FolderPath + "/" + ExportManager.Settings.Options.MaterialFolderName + "/";
         string toStageFolder = toStage.FolderPath + "/" + ExportManager.Settings.Options.MaterialFolderName + "/";
@@ -371,6 +367,18 @@ internal static class MaterialManager
         }
         return string.Empty;
     }
+    // Binds a material of the model (the main model or a link) to a prim of its stage
+    public static void BindMaterial(long stageId, string primPath, long materialId)
+    {
+        Stage stage = ExportManager.GetStage(stageId);
+        Stage materialStage = ExportManager.GetStage(stage.MaterialStageId);
+        string materialPath = GetMaterialPath(materialStage.Id, materialId);
+        if (!string.IsNullOrEmpty(materialPath) && materialPath.Length > materialStage.Default.Path.Length)
+        {
+            usd.exporter.revit.core.bindMaterial(stageId, primPath, stage.Default.Path + materialPath.Remove(0, materialStage.Default.Path.Length));
+        }
+    }
+
     public static void UseMaterial(long stageId, long materialId)
     {
         if (stageMaterials.TryGetValue(stageId, out Dictionary<long, Material> matCache))

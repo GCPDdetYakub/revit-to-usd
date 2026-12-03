@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd; ElementId.Value is not available before Revit 2024; separate prototypes for mirrored instances; every export is written to its own folder; categories by BuiltInCategory (names are localized); family prototypes of links; outside diameter of pipes; phase filter parameter by id
+// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd; ElementId.Value is not available before Revit 2024; separate prototypes for mirrored instances; every export is written to its own folder; categories by BuiltInCategory (names are localized); family prototypes of links; outside diameter of pipes; phase filter parameter by id; one path for the main model and links: elements by stage, prototypes and families of any link
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Mechanical;
@@ -29,7 +29,8 @@ internal static class ExportManager
     private static string usdzOutputPath = string.Empty;
     private static string usdzStagingFolder = string.Empty;
 
-    private static Dictionary<string, Dictionary<long, Prim>> modelElementPrimMap = new Dictionary<string, Dictionary<long, Prim>>();
+    // stage -> Revit id -> prim (ids are unique within one document only)
+    private static Dictionary<long, Dictionary<long, Prim>> modelElementPrimMap = new Dictionary<long, Dictionary<long, Prim>>();
     private static Document mainDoc;
 
     // Reference to the CoordinateSystem prim that holds the coordinate transform
@@ -96,22 +97,9 @@ internal static class ExportManager
         // Apply coordinate system transform directly to the default prim if needed
         ApplyCoordinateSystemTransformToDefaultPrim(doc, MainStage.Default, settings.Options.CoordinateSystem);
 
-        if (settings.Options.MaterialStyle == MaterialStyle.InternalLibrary)
-        {
-            MaterialStage = MainStage;
-        }
-        else
-        {
-            MaterialStage = new Stage(OutputFolder, settings.Options.MaterialFolderName, OutputExtension, settings.Options.MaterialFolderName, true);
-            if (settings.Options.MaterialStyle == MaterialStyle.ExternalLibraryAsPayload)
-            {
-                MainStage.Default.AddStageReference(MaterialStage.Id, true);
-            }
-            else // reference
-            {
-                MainStage.Default.AddStageReference(MaterialStage.Id, false);
-            }
-        }
+        MaterialStage = MainStage;
+        MaterialStage = CreateMaterialStage(MainStage);
+        MainStage.MaterialStageId = MaterialStage.Id;
 
         modelElementPrimMap.Clear();
         mainDoc = doc;
@@ -186,6 +174,18 @@ internal static class ExportManager
         }
         usdzStagingFolder = string.Empty;
     }
+    // Stage with the materials of a model, referenced by the stage of the model
+    public static Stage CreateMaterialStage(Stage stage)
+    {
+        if (Settings.Options.MaterialStyle == MaterialStyle.InternalLibrary)
+        {
+            return stage;
+        }
+        Stage materialStage = new Stage(stage.FolderPath, Settings.Options.MaterialFolderName, OutputExtension, Settings.Options.MaterialFolderName, true);
+        stage.Default.AddStageReference(materialStage.Id, Settings.Options.MaterialStyle == MaterialStyle.ExternalLibraryAsPayload);
+        return materialStage;
+    }
+
     public static void AddReference(long id, Stage stage)
     {
         if (references.TryGetValue(id, out Stage existingStage))
@@ -253,25 +253,6 @@ internal static class ExportManager
         return stage;
     }
 
-    public static Link TryGetLink(long elementId)
-    {
-        // Search MainStage.Links dictionary directly for constant time lookup
-        if (MainStage.Links.TryGetValue(elementId, out Link link))
-        {
-            return link;
-        }
-
-        // Then check nested link stages
-        foreach (KeyValuePair<long, Link> l in MainStage.Links)
-        {
-            if (TryGetStage(l.Value.StageId, out Stage linkStage) && linkStage.Links.TryGetValue(elementId, out Link nestedLink))
-            {
-                return nestedLink;
-            }
-        }
-        return null;
-    }
-
     public static ClassPrim TryGetClass(long stageId, long elementId, Dictionary<long, double> mats, bool? mirrored = null)
     {
 #if DEBUG && EXPORT_MANAGER
@@ -282,151 +263,33 @@ internal static class ExportManager
         }
 #endif
         ClassPrim _class = null;
-        if (MainStage.Id == stageId)
+        List<ClassPrim> classes = GetStage(stageId).ClassPrims.Where(cp => cp.FamilyTypeId == elementId).ToList();
+        if (Settings.Options.FamilyInstanceStyle == FamilyInstancingStyle.InternalClasses)
         {
-#if DEBUG && EXPORT_MANAGER
-            usd.exporter.revit.log.info("Looking in main stage");
-#endif
-            List<ClassPrim> classes = new List<ClassPrim>();
-            foreach (ClassPrim cp in MainStage.ClassPrims)
+            foreach (ClassPrim c in classes)
             {
-                if (cp.FamilyTypeId == elementId)
+                if (mirrored.HasValue && c.Mirrored != mirrored.Value)
                 {
-                    classes.Add(cp);
+                    continue;
                 }
-            }
-
-            if (classes.Count > 0)
-            {
-                if (Settings.Options.FamilyInstanceStyle == FamilyInstancingStyle.InternalClasses)
+                List<Mesh> meshes = c.Instance.Children.OfType<Mesh>().ToList();
+                // When section box is active, skip material area comparison because cropping
+                // can cause the same family type to have different material areas
+                int missing = mats.Count(mat => !meshes.Any(m => m.MeshData.MaterialId == mat.Key && (IsSectionBoxActive || m.MeshData.MaterialArea.Equals(mat.Value))));
+                if (missing == 0 || mats.Count == 0 || meshes.Count + missing == mats.Count)
                 {
-                    foreach (ClassPrim c in classes)
-                    {
-                        if (mirrored.HasValue && c.Mirrored != mirrored.Value)
-                        {
-                            continue;
-                        }
-                        List<Mesh> meshes = c.Instance.Children.Where(p => p is Mesh).Cast<Mesh>().ToList();
-                        int missing = 0;
-                        foreach (KeyValuePair<long, double> mat in mats)
-                        {
-                            // When section box is active, skip material area comparison because cropping
-                            // can cause the same family type to have different material areas
-                            if (IsSectionBoxActive)
-                            {
-                                if (!meshes.Any(m => m.MeshData.MaterialId == mat.Key))
-                                {
-                                    missing++;
-                                }
-                            }
-                            else
-                            {
-                                if (!meshes.Any(m => m.MeshData.MaterialId == mat.Key && m.MeshData.MaterialArea.Equals(mat.Value)))
-                                {
-                                    missing++;
-                                }
-                            }
-                        }
-                        if (missing == 0 || mats.Count == 0)
-                        {
-                            _class = c;
-                        }
-                        else if (meshes.Count + missing == mats.Count)
-                        {
-                            _class = c;
-                        }
-                    }
-                }
-                else
-                {
-                    if (classes.Count == 1)
-                    {
-                        _class = classes.First();
-                    }
-                    else
-                    {
-                        usd.exporter.revit.log.warning($"multiple classes found for Family {elementId}");
-                    }
+                    _class = c;
                 }
             }
         }
-        else
+        else if (classes.Count == 1)
         {
-#if DEBUG && EXPORT_MANAGER
-            usd.exporter.revit.log.info("Looking in link stage");
-#endif
-            foreach (KeyValuePair<long, Link> link in MainStage.Links)
-            {
-                if (link.Value.StageId == stageId)
-                {
-                    if (TryGetStage(link.Value.StageId, out Stage stage))
-                    {
-                        List<ClassPrim> classes = new List<ClassPrim>();
-                        foreach (ClassPrim cp in stage.ClassPrims)
-                        {
-                            if (cp.FamilyTypeId == elementId)
-                            {
-                                classes.Add(cp);
-                            }
-                        }
-
-                        if (classes.Count > 0)
-                        {
-                            if (Settings.Options.FamilyInstanceStyle == FamilyInstancingStyle.InternalClasses)
-                            {
-                                foreach (ClassPrim c in classes)
-                                {
-                                    if (mirrored.HasValue && c.Mirrored != mirrored.Value)
-                                    {
-                                        continue;
-                                    }
-                                    List<Mesh> meshes = c.Instance.Children.Where(p => p is Mesh).Cast<Mesh>().ToList();
-                                    int missing = 0;
-                                    foreach (KeyValuePair<long, double> mat in mats)
-                                    {
-                                        // When section box is active, skip material area comparison because cropping
-                                        // can cause the same family type to have different material areas
-                                        if (IsSectionBoxActive)
-                                        {
-                                            if (!meshes.Any(m => m.MeshData.MaterialId == mat.Key))
-                                            {
-                                                missing++;
-                                            }
-                                        }
-                                        else
-                                        {
-                                            if (!meshes.Any(m => m.MeshData.MaterialId == mat.Key && m.MeshData.MaterialArea.Equals(mat.Value)))
-                                            {
-                                                missing++;
-                                            }
-                                        }
-                                    }
-                                    if (missing == 0 || mats.Count == 0)
-                                    {
-                                        _class = c;
-                                    }
-                                    else if (meshes.Count + missing == mats.Count)
-                                    {
-                                        _class = c;
-                                    }
-                                }
-                            }
-                            else
-                            {
-                                // elementId is the family id here, as in the main stage
-                                if (classes.Count == 1)
-                                {
-                                    _class = classes.First();
-                                }
-                                else
-                                {
-                                    usd.exporter.revit.log.warning($"multiple classes found for Family {elementId}");
-                                }
-                            }
-                        }
-                    }
-                }
-            }
+            // elementId is the family id here
+            _class = classes.First();
+        }
+        else if (classes.Count > 1)
+        {
+            usd.exporter.revit.log.warning($"multiple classes found for Family {elementId}");
         }
 #if DEBUG && EXPORT_MANAGER
         string nullString = (_class == null) ? "NULL, match not found" : $"at path {_class.Path}";
@@ -437,53 +300,28 @@ internal static class ExportManager
 
     public static Family TryGetFamily(long stageId, long elementId)
     {
-        if (MainStage.Id == stageId)
-        {
-            // Search MainStage.Families dictionary directly for constant time lookup
-            if (MainStage.Families.TryGetValue(elementId, out Family family))
-            {
-                return family;
-            }
-        }
-        else
-        {
-            foreach (KeyValuePair<long, Link> link in MainStage.Links)
-            {
-                if (link.Value.StageId == stageId)
-                {
-                    if (TryGetStage(link.Value.StageId, out Stage stage))
-                    {
-                        if (stage.Families.TryGetValue(elementId, out Family family))
-                        {
-                            return family;
-                        }
-                    }
-                }
-            }
-        }
-        return null;
+        GetStage(stageId).Families.TryGetValue(elementId, out Family family);
+        return family;
     }
 
     public static Document GetMainDocument()
     {
         return mainDoc;
     }
-    public static void AddElement(string modelName, long id, Prim prim)
+    public static void AddElement(long stageId, long id, Prim prim)
     {
-        if (!modelElementPrimMap.TryGetValue(modelName, out Dictionary<long, Prim> modelDict))
+        if (!modelElementPrimMap.TryGetValue(stageId, out Dictionary<long, Prim> prims))
         {
-            modelElementPrimMap.Add(modelName, new Dictionary<long, Prim>());
+            prims = new Dictionary<long, Prim>();
+            modelElementPrimMap.Add(stageId, prims);
         }
-        modelElementPrimMap[modelName][id] = prim;
+        prims[id] = prim;
     }
-    public static Prim GetPrim(string modelName, long id)
+    public static Prim GetPrim(long stageId, long id)
     {
-        if (modelElementPrimMap.TryGetValue(modelName, out Dictionary<long, Prim> modelDict))
+        if (modelElementPrimMap.TryGetValue(stageId, out Dictionary<long, Prim> prims) && prims.TryGetValue(id, out Prim prim))
         {
-            if (modelDict.TryGetValue(id, out Prim prim))
-            {
-                return prim;
-            }
+            return prim;
         }
         return null;
     }
@@ -570,7 +408,7 @@ internal static class ExportManager
         }
     }
 
-    public static Prim CreateXformBranch(Element element, Prim root, long linkId = -1)
+    public static Prim CreateXformBranch(Element element, Prim root)
     {
         Prim prim = null;
         if (element != null && element.Category != null)
@@ -579,7 +417,7 @@ internal static class ExportManager
             Scope category = null;
             if (element.Category.GetBuiltInCategory() == BuiltInCategory.OST_RvtLinks)
             {
-                return ExportManager.GetPrim(element.Document.Title, element.Id.GetValue());
+                return ExportManager.GetPrim(root.StageId, element.Id.GetValue());
             }
             else
             {
@@ -623,7 +461,7 @@ internal static class ExportManager
                         if (element is FamilyInstance && !DoNotInstanceCategories.Contains(element.Category.GetBuiltInCategory()) && Settings.Options.InstanceFamilies &&
                             (Settings.Options.FamilyInstanceStyle == FamilyInstancingStyle.ExternalAssetAsReference || Settings.Options.FamilyInstanceStyle == FamilyInstancingStyle.ExternalAssetAsPayload))
                         {
-                            prim = createXform(element, family, linkId);
+                            prim = createXform(element, family);
                         }
                         else
                         {
@@ -638,7 +476,7 @@ internal static class ExportManager
                             }
                             if (familyType != null)
                             {
-                                prim = createXform(element, familyType, linkId);
+                                prim = createXform(element, familyType);
                             }
                         }
                     }
@@ -646,14 +484,14 @@ internal static class ExportManager
                 else
                 {
                     // some things like toposolids may not have family types
-                    prim = createXform(element, category, linkId);
+                    prim = createXform(element, category);
                 }
             }
         }
         return prim;
     }
 
-    private static Xform createXform(Element element, Prim parent, long linkId = -1)
+    private static Xform createXform(Element element, Prim parent)
     {
         Xform xform = null;
         if (parent.HasChild(element.Id.GetValue().ToString()))
@@ -667,7 +505,7 @@ internal static class ExportManager
             {
                 xform.AddBIMData(element);
             }
-            ExportManager.AddElement(element.Document.Title, element.Id.GetValue(), xform);
+            ExportManager.AddElement(xform.StageId, element.Id.GetValue(), xform);
         }
         if (ExportManager.IsCylinder(element))
         {
@@ -699,8 +537,7 @@ internal static class ExportManager
                         xform,
                         new usd.exporter.revit.GfVec3f((float)start.X, (float)start.Y, (float)start.Z),
                         new usd.exporter.revit.GfVec3f((float)end.X, (float)end.Y, (float)end.Z),
-                        radius,
-                        linkId
+                        radius
                     ); // material is picked up
                        // during revit export
                 }

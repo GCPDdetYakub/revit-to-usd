@@ -33,6 +33,17 @@ internal class Material : Prim
     public string TextureFolderAbsolute;
     public string TextureFolderRelative;
 
+    // names are cut to 25 characters: without the id, materials with the same beginning share a folder
+    public string TextureFolderName
+    {
+        get
+        {
+            string folderName = (string.IsNullOrEmpty(DisplayName) ? Name : DisplayName).RemoveBadWindowsFilePathChars();
+            folderName = (folderName.Length > 25) ? folderName.Substring(0, 25) : folderName;
+            return folderName.TrimEnd() + "_" + Id;
+        }
+    }
+
     public Dictionary<string, string> Textures = new Dictionary<string, string>();
 
     public bool InUse = false;
@@ -54,16 +65,11 @@ internal class Material : Prim
 
         Stage stage = ExportManager.GetStage(stageId);
 
-        string folderName = (string.IsNullOrEmpty(DisplayName)) ? Name : DisplayName;
-        folderName = folderName.RemoveBadWindowsFilePathChars();
-        folderName = (folderName.Length > 25) ? folderName.Substring(0, 25) : folderName;
-        folderName = folderName.TrimEnd();
-        folderName += "_" + Id; // names are cut to 25 characters: without the id, materials with the same beginning share a folder
         TextureFolderAbsolute = stage.FolderPath.Replace("\\", "/");
         if (!TextureFolderAbsolute.EndsWith("/")) // NOSONAR
             TextureFolderAbsolute += "/";
-        TextureFolderAbsolute += $"{ExportManager.Settings.Options.MaterialFolderName}/" + folderName + "/";
-        TextureFolderRelative = $"./{ExportManager.Settings.Options.MaterialFolderName}/" + folderName + "/";
+        TextureFolderAbsolute += $"{ExportManager.Settings.Options.MaterialFolderName}/" + TextureFolderName + "/";
+        TextureFolderRelative = $"./{ExportManager.Settings.Options.MaterialFolderName}/" + TextureFolderName + "/";
 
         processSource(source);
     }

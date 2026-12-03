@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: links are referenced after the unit conversion
+// Modified by GCPD, 2026: links are referenced after the unit conversion; material stage of every model
 //
 using System;
 using System.Collections.Generic;
@@ -20,6 +20,8 @@ internal class Stage
     public string FullPath;
     public Xform Default;
     public bool Written = false;
+    // stage with the materials of this model (the main model or a link)
+    public long MaterialStageId;
 
     // long value is stageId
     public Dictionary<Prim, long> ChildReferences = new Dictionary<Prim, long>();
@@ -59,6 +61,7 @@ internal class Stage
         FolderPath = folderPath;
         Name = fileName;
         Extension = fileExtension;
+        MaterialStageId = Id;
         Default = new Xform(Id, defaultPrimName, PrimKind.Assembly);
         if (isReference)
         {

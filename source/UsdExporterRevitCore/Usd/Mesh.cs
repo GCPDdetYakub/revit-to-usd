@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: material binding shared with Cylinder
 //
 using System;
 using System.Collections.Generic;
@@ -14,13 +15,11 @@ internal class Mesh : Prim
 {
     public MeshData MeshData;
     public bool CastShadows = true;
-    private long linkId = -1;
 
-    public Mesh(long stageId, string name, Prim parent, MeshData meshData, long linkId = -1) : base(stageId, name, parent)
+    public Mesh(long stageId, string name, Prim parent, MeshData meshData) : base(stageId, name, parent)
     {
         PrimType = PrimType.Mesh;
         MeshData = meshData;
-        this.linkId = linkId;
         ActivateBranch();
     }
     public override void Write(long stageId)
@@ -55,30 +54,7 @@ internal class Mesh : Prim
         }
         else
         {
-            if (StageId == ExportManager.MainStage.Id)
-            {
-                string materialPath = MaterialManager.GetMaterialPath(ExportManager.MaterialStage.Id, MeshData.MaterialId);
-                if (!string.IsNullOrEmpty(materialPath) && materialPath.Length > ExportManager.MaterialStage.Default.Path.Length)
-                {
-                    string material = materialPath.Remove(0, ExportManager.MaterialStage.Default.Path.Length);
-                    material = ExportManager.MainStage.Default.Path + material;
-                    usd.exporter.revit.core.bindMaterial(StageId, Path, material);
-                }
-                return;
-            }
-            Link link = ExportManager.TryGetLink(linkId);
-            if (link != null)
-            {
-                Stage stage = ExportManager.GetStage(StageId);
-                Stage matStage = ExportManager.GetStage(link.MaterialStageId);
-                string materialPath = MaterialManager.GetMaterialPath(link.MaterialStageId, MeshData.MaterialId);
-                if (!string.IsNullOrEmpty(materialPath) && materialPath.Length > matStage.Default.Path.Length)
-                {
-                    string material = materialPath.Remove(0, matStage.Default.Path.Length);
-                    material = stage.Default.Path + material;
-                    usd.exporter.revit.core.bindMaterial(StageId, Path, material);
-                }
-            }
+            MaterialManager.BindMaterial(StageId, Path, MeshData.MaterialId);
         }
     }
     public void AddMeshData(MeshData meshData)

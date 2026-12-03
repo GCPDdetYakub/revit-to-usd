@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: Revit 2021-2023 support; OpenOptions.IgnoreExtensibleStorageSchemaConflict is not available in Revit 2021; Revit 2027 support; every export is written to its own folder
+// Modified by GCPD, 2026: Revit 2021-2023 support; OpenOptions.IgnoreExtensibleStorageSchemaConflict is not available in Revit 2021; Revit 2027 support; every export is written to its own folder; rooms and spaces of nested links, unloaded links are skipped
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
@@ -165,7 +165,7 @@ public static class Exporter
             UpdateProgress(update);
 
             linkInstances = fec.OfClass(typeof(RevitLinkInstance)).Cast<RevitLinkInstance>().ToList();
-            Link.SetUpLinks(linkInstances, ExportManager.OutputFolder + "/Links");
+            Link.SetUpLinks(linkInstances);
             fec = new FilteredElementCollector(doc, view.Id); // reset the fec
         }
 
@@ -195,42 +195,17 @@ public static class Exporter
         update.DisplayMessage = "Process Spatial Elements";
         UpdateProgress(update);
 
-        if (ExportManager.Settings.Options.IncludeRooms)
+        // the spatial elements of nested links are exported together with the links
+        SpatialElements.Export(doc, ExportManager.MainStage, view);
+        foreach (KeyValuePair<long, Link> link in ExportManager.MainStage.Links)
         {
-            SpatialElements.SetSchemeValues<Autodesk.Revit.DB.Architecture.Room>(doc);
-            SpatialElements.ExportSpatialElements<Autodesk.Revit.DB.Architecture.Room>(doc, ExportManager.MainStage.Default, view);
-            foreach (RevitLinkInstance linkInstance in linkInstances)
+            // Check cancellation before processing each link instance
+            if (HandledCancelled())
             {
-                // Check cancellation before processing each link instance
-                if (HandledCancelled())
-                {
-                    return Result.Cancelled;
-                }
-                Document linkDoc = linkInstance.GetLinkDocument();
-                Link link = ExportManager.TryGetLink(linkInstance.Id.GetValue());
-                Stage linkStage = ExportManager.GetStage(link.StageId);
-                SpatialElements.SetSchemeValues<Autodesk.Revit.DB.Architecture.Room>(linkDoc);
-                SpatialElements.ExportSpatialElements<Autodesk.Revit.DB.Architecture.Room>(linkDoc, linkStage.Default, view, linkInstance);
+                return Result.Cancelled;
             }
-        }
-
-        if (ExportManager.Settings.Options.IncludeSpaces)
-        {
-            SpatialElements.SetSchemeValues<Autodesk.Revit.DB.Mechanical.Space>(doc);
-            SpatialElements.ExportSpatialElements<Autodesk.Revit.DB.Mechanical.Space>(doc, ExportManager.MainStage.Default, view);
-            foreach (RevitLinkInstance linkInstance in linkInstances)
-            {
-                // Check cancellation before processing each link instance
-                if (HandledCancelled())
-                {
-                    return Result.Cancelled;
-                }
-                Document linkDoc = linkInstance.GetLinkDocument();
-                Link link = ExportManager.TryGetLink(linkInstance.Id.GetValue());
-                Stage linkStage = ExportManager.GetStage(link.StageId);
-                SpatialElements.SetSchemeValues<Autodesk.Revit.DB.Mechanical.Space>(linkDoc);
-                SpatialElements.ExportSpatialElements<Autodesk.Revit.DB.Mechanical.Space>(linkDoc, linkStage.Default, view, linkInstance);
-            }
+            RevitLinkInstance linkInstance = linkInstances.First(l => l.Id.GetValue() == link.Key);
+            SpatialElements.Export(linkInstance.GetLinkDocument(), ExportManager.GetStage(link.Value.StageId), view, linkInstance.GetTransform());
         }
 
         // call revit export api
@@ -247,7 +222,7 @@ public static class Exporter
         var perfGeometryTimer = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            using (CustomExporter ce = new CustomExporter(doc, new ExportContext()))
+            using (CustomExporter ce = new CustomExporter(doc, new ExportContext(view)))
             {
                 ce.IncludeGeometricObjects = false;
                 ce.ShouldStopOnError = true;

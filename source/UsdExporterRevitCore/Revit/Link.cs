@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: links by the Revit API instead of the parts of their names, nested links at any depth, a folder for every instance
 //
 using System;
 using System.Collections.Generic;
@@ -15,113 +16,83 @@ internal class Link
 {
     public long LinkId;
     public long StageId;
-    public long MaterialStageId;
+    public Xform Prim;
     public Transform Transform;
 
-    public Link(long linkId, long stageId, long materialStageId)
+    public Link(long linkId, long stageId)
     {
         LinkId = linkId;
         StageId = stageId;
-        MaterialStageId = materialStageId;
     }
 
-    public static void SetUpLinks(List<RevitLinkInstance> links, string folderPath)
+    // Links of the main model. Nested links are created when Revit exports them (see GetOrCreate).
+    public static void SetUpLinks(List<RevitLinkInstance> links)
     {
-        Scope linkCategory = new Scope(ExportManager.MainStage.Id, "RVT Links", ExportManager.MainStage.Default);
-        List<LinkData> direct = new List<LinkData>();
-        List<LinkData> nested = new List<LinkData>();
         foreach (RevitLinkInstance link in links)
         {
-            LinkData l = new LinkData(link);
-            if (l.ParentName == string.Empty)
+            if (!IsNested(link))
             {
-                direct.Add(l);
-            }
-            else
-            {
-                nested.Add(l);
-            }
-        }
-        foreach (LinkData l in direct)
-        {
-            Xform linkXform = new Xform(linkCategory.StageId, l.IndexedName, PrimKind.Component, linkCategory);
-            Link link = l.CreateLink(folderPath + "/" + l.Document.Title);
-            linkXform.AddStageReference(link.StageId, true);
-            ExportManager.AddElement(ExportManager.GetMainDocument().Title, l.LinkId, linkXform);
-            ExportManager.MainStage.Links.Add(l.LinkId, link);
-            Stage matStage = ExportManager.GetStage(link.MaterialStageId);
-            MaterialManager.ProcessMaterials(l.Document, matStage.Default);
-            if (nested.Any(n => n.ParentName == l.Name))
-            {
-                Stage stage = ExportManager.GetStage(link.StageId);
-                Scope nlCategory = new Scope(stage.Id, "RVT Links", stage.Default);
-                foreach (LinkData nl in nested.Where(n => n.ParentName == l.Name))
-                {
-                    Xform nlXform = new Xform(link.StageId, nl.IndexedName, PrimKind.Component, nlCategory);
-                    Link nestedLink = nl.CreateLink(folderPath + "/Links/" + nl.Document.Title);
-                    nlXform.AddStageReference(nl.StageId, true);
-                    ExportManager.AddElement(l.Document.Title, nl.LinkId, nlXform);
-                    stage.Links.Add(nl.LinkId, nestedLink);
-                    Stage nmStage = ExportManager.GetStage(nestedLink.MaterialStageId);
-                    MaterialManager.ProcessMaterials(nl.Document, nmStage.Default);
-                }
+                GetOrCreate(ExportManager.MainStage, link);
             }
         }
     }
-}
 
-internal class LinkData
-{
-    public long LinkId;
-    public string InstanceName;
-    public string Name;
-    public string IndexedName;
-    public string ParentName;
-    public Document Document;
-    public long StageId;
-
-    public LinkData(RevitLinkInstance instance)
+    public static bool IsNested(RevitLinkInstance instance)
     {
-        LinkId = instance.Id.GetValue();
-        this.InstanceName = instance.Name;
-        string[] splits = instance.Name.Split(':');
-        if (splits.Length == 4)
-        {
-            ParentName = splits[0].Replace(".rvt", "").Trim();
-        }
-        else
-        {
-            ParentName = string.Empty;
-        }
-        string index = "_" + splits[splits.Length - 2].Trim();
-        string name = splits[splits.Length - 3].Replace(".rvt", "").Trim();
-        Name = name;
-        IndexedName = name + index;
-        Document = instance.GetLinkDocument();
+        RevitLinkType type = instance.Document.GetElement(instance.GetTypeId()) as RevitLinkType;
+        return type != null && type.GetParentId() != ElementId.InvalidElementId;
     }
 
-    public Link CreateLink(string folderPath)
+    // The link of an instance placed in the model of the stage (the main model or another link); null when it is not loaded.
+    public static Link GetOrCreate(Stage parent, RevitLinkInstance instance)
     {
-        Stage stage = new Stage(folderPath, IndexedName.RemoveBadWindowsFilePathChars(), ExportManager.OutputExtension, Name, true);
-        StageId = stage.Id;
-        Stage materialStage;
-        if (ExportManager.Settings.Options.MaterialStyle == MaterialStyle.InternalLibrary)
+        long linkId = instance.Id.GetValue();
+        if (parent.Links.TryGetValue(linkId, out Link link))
         {
-            materialStage = stage;
+            return link;
         }
-        else
+        Document document = instance.GetLinkDocument();
+        if (document == null)
         {
-            materialStage = new Stage(folderPath, ExportManager.Settings.Options.MaterialFolderName, ExportManager.OutputExtension, ExportManager.Settings.Options.MaterialFolderName, true);
-            if (ExportManager.Settings.Options.MaterialStyle == MaterialStyle.ExternalLibraryAsPayload)
-            {
-                stage.Default.AddStageReference(materialStage.Id, true);
-            }
-            else
-            {
-                stage.Default.AddStageReference(materialStage.Id, false);
-            }
+            usd.exporter.revit.log.warning($"Link \"{instance.Name}\" ({linkId}) is not loaded, it is not exported");
+            return null;
         }
-        return new Link(LinkId, stage.Id, materialStage.Id);
+
+        string name = removeExtension(document.Title);
+        string indexedName = name + "_" + getIndex(instance);
+        string folderName = indexedName.RemoveBadWindowsFilePathChars();
+        // every instance of a link has its own folder: the names of Looks and Families are fixed
+        if (parent.Links.Values.Any(l => ExportManager.GetStage(l.StageId).Name.Equals(folderName, StringComparison.OrdinalIgnoreCase)))
+        {
+            folderName += "_" + linkId;
+        }
+        string folderPath = parent.FolderPath + "/Links/" + folderName;
+
+        Stage stage = new Stage(folderPath, folderName, ExportManager.OutputExtension, name, true);
+        stage.MaterialStageId = ExportManager.CreateMaterialStage(stage).Id;
+        link = new Link(linkId, stage.Id);
+        parent.Links.Add(linkId, link);
+
+        Prim category = parent.Default.GetChild("RVT Links") ?? new Scope(parent.Id, "RVT Links", parent.Default);
+        link.Prim = new Xform(parent.Id, indexedName, PrimKind.Component, category);
+        link.Prim.AddStageReference(stage.Id, true);
+        ExportManager.AddElement(parent.Id, linkId, link.Prim);
+        MaterialManager.ProcessMaterials(document, ExportManager.GetStage(stage.MaterialStageId).Default);
+        return link;
+    }
+
+    private static string removeExtension(string name)
+    {
+        return name.EndsWith(".rvt", StringComparison.OrdinalIgnoreCase) ? name.Substring(0, name.Length - 4) : name;
+    }
+
+    // The name of an instance is "<name of the type> : <number> : <location>".
+    private static string getIndex(RevitLinkInstance instance)
+    {
+        string typeName = instance.Document.GetElement(instance.GetTypeId())?.Name ?? string.Empty;
+        string rest = instance.Name.StartsWith(typeName, StringComparison.Ordinal) ? instance.Name.Substring(typeName.Length) : instance.Name;
+        string index = rest.Trim(' ', ':').Split(':')[0].Trim();
+        return int.TryParse(index, out _) ? index : instance.Id.GetValue().ToString();
     }
 }
 }

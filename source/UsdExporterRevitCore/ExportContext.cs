@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms; separate prototypes for mirrored instances; skipped and nested links restore the state of their parent; categories by BuiltInCategory
+// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms; separate prototypes for mirrored instances; skipped and nested links restore the state of their parent; categories by BuiltInCategory; one path for the main model and links, nested links at any depth
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Lighting;
@@ -24,6 +24,7 @@ internal class ExportContext : IExportContext, IDisposable
     private Document _doc = null;
     bool inLink = false;
     Link _link = null;
+    private readonly View3D _view;
 
     // state to return to at OnLinkEnd, one entry per OnLinkBegin (Revit calls OnLinkEnd for skipped links too)
     private readonly Stack<(bool entered, Stage stage, Document doc, bool inLink, Link link)> _linkStates = new Stack<(bool, Stage, Document, bool, Link)>();
@@ -40,8 +41,9 @@ internal class ExportContext : IExportContext, IDisposable
 
     List<Transform> _transforms = new List<Transform>() { Transform.Identity };
 
-    public ExportContext()
+    public ExportContext(View3D view)
     {
+        _view = view;
         _progressUpdate = new ProgressUpdate();
     }
     public void Dispose()
@@ -103,10 +105,12 @@ internal class ExportContext : IExportContext, IDisposable
 #endif
         if (inLink)
         {
-            // Use geometry root for MainStage (to apply coordinate system transform),
-            // but use default prim directly for link stages (they're separate assets)
-            Prim rootPrim = (_stage.Id == ExportManager.MainStage.Id) ? ExportManager.GetGeometryRoot(_stage) : _stage.Default;
-            _prim = ExportManager.CreateXformBranch(_element, rootPrim, _link.LinkId);
+            if (_element is RevitLinkInstance nestedLink && ExportManager.Settings.Options.IncludeLinks && !_stage.Links.ContainsKey(elementId.GetValue()))
+            {
+                createNestedLink(nestedLink);
+            }
+            Prim rootPrim = ExportManager.GetGeometryRoot(_stage);
+            _prim = ExportManager.CreateXformBranch(_element, rootPrim);
             if (ExportManager.Settings.Options.InstanceFamilies && _element is FamilyInstance)
             {
                 ExportManager.CreatePrototypeBranch(_element, rootPrim);
@@ -114,7 +118,7 @@ internal class ExportContext : IExportContext, IDisposable
         }
         else
         {
-            _prim = ExportManager.GetPrim(_doc.Title, elementId.GetValue());
+            _prim = ExportManager.GetPrim(_stage.Id, elementId.GetValue());
         }
         if (_prim == null || _element == null)
         {
@@ -150,16 +154,8 @@ internal class ExportContext : IExportContext, IDisposable
                 List<MeshData> meshData = ec.IsInstance() ? ec.GetPrototypeMeshData() : ec.Collapse();
                 foreach (MeshData m in meshData)
                 {
-                    if (_link == null)
-                    {
-                        Mesh mesh = new Mesh(ec.Prim.StageId, $"Mesh_{m.MaterialId}", ec.Prim, m);
-                        setCastShadows(mesh, m.MaterialId, ExportManager.MaterialStage.Id);
-                    }
-                    else
-                    {
-                        Mesh mesh = new Mesh(ec.Prim.StageId, $"Mesh_{m.MaterialId}", ec.Prim, m, _link.LinkId);
-                        setCastShadows(mesh, m.MaterialId, _link.MaterialStageId);
-                    }
+                    Mesh mesh = new Mesh(ec.Prim.StageId, $"Mesh_{m.MaterialId}", ec.Prim, m);
+                    setCastShadows(mesh, m.MaterialId, _stage.MaterialStageId);
                 }
             }
             else // do instancing
@@ -189,7 +185,7 @@ internal class ExportContext : IExportContext, IDisposable
                         Scope familyProto = ExportManager.GetFamilyPrototypeScope(ec.Prim.StageId, _element);
                         if (familyProto == null)
                         {
-                            Prim rootPrim = (_stage.Id == ExportManager.MainStage.Id) ? ExportManager.GetGeometryRoot(_stage) : _stage.Default;
+                            Prim rootPrim = ExportManager.GetGeometryRoot(_stage);
                             ExportManager.CreatePrototypeBranch(_element, rootPrim);
                             familyProto = ExportManager.GetFamilyPrototypeScope(ec.Prim.StageId, _element);
                             if (familyProto == null)
@@ -203,19 +199,11 @@ internal class ExportContext : IExportContext, IDisposable
                         foreach (MeshData m in meshData)
                         {
                             // define meshes
-                            if (!inLink)
-                            {
-                                Mesh mesh = new Mesh(classPrim.StageId, $"Mesh_{m.MaterialId}", classPrim.Instance, m);
-                                setCastShadows(mesh, m.MaterialId, ExportManager.MaterialStage.Id);
-                            }
-                            else
-                            {
-                                Mesh mesh = new Mesh(classPrim.StageId, $"Mesh_{m.MaterialId}", classPrim.Instance, m, _link.LinkId);
-                                setCastShadows(mesh, m.MaterialId, _link.MaterialStageId);
-                            }
+                            Mesh mesh = new Mesh(classPrim.StageId, $"Mesh_{m.MaterialId}", classPrim.Instance, m);
+                            setCastShadows(mesh, m.MaterialId, _stage.MaterialStageId);
 
                             // define materials
-                            Material source = (!inLink) ? MaterialManager.GetMaterial(ExportManager.MaterialStage.Id, m.MaterialId) : MaterialManager.GetMaterial(_link.MaterialStageId, m.MaterialId);
+                            Material source = MaterialManager.GetMaterial(_stage.MaterialStageId, m.MaterialId);
                             Material copy = source.CopyTo(classPrim.MaterialScope);
                             copy.InUse = true;
                             copy.ActivateBranch();
@@ -273,19 +261,10 @@ internal class ExportContext : IExportContext, IDisposable
                         Stage geometryStage = ExportManager.GetStage(variant.GeometryStageId);
                         foreach (MeshData data in meshData)
                         {
-                            if (!inLink)
-                            {
-                                Mesh mesh = new Mesh(geometryStage.Default.StageId, $"Mesh_{data.MaterialId}", geometryStage.Default, data);
-                                setCastShadows(mesh, data.MaterialId, family.MaterialStageId);
-                            }
-                            else
-                            {
-                                Mesh mesh = new Mesh(geometryStage.Default.StageId, $"Mesh_{data.MaterialId}", geometryStage.Default, data, _link.LinkId);
-                                setCastShadows(mesh, data.MaterialId, family.MaterialStageId);
-                            }
+                            Mesh mesh = new Mesh(geometryStage.Default.StageId, $"Mesh_{data.MaterialId}", geometryStage.Default, data);
+                            setCastShadows(mesh, data.MaterialId, _stage.MaterialStageId);
 
-                            long fromStageId = (inLink) ? _link.MaterialStageId : ExportManager.MaterialStage.Id;
-                            Material copy = MaterialManager.CopyMaterial(data.MaterialId, fromStageId, classPrim.Family.MaterialStageId);
+                            Material copy = MaterialManager.CopyMaterial(data.MaterialId, _stage.MaterialStageId, classPrim.Family.MaterialStageId);
                             copy.InUse = true;
                             copy.ActivateBranch();
                         }
@@ -545,8 +524,7 @@ internal class ExportContext : IExportContext, IDisposable
 #endif
         if (ExportManager.Settings.Options.IncludeLinks)
         {
-            Link link = ExportManager.TryGetLink(_element.Id.GetValue());
-            if (link != null && ExportManager.TryGetStage(link.StageId, out Stage linkStage))
+            if (_stage.Links.TryGetValue(_element.Id.GetValue(), out Link link) && ExportManager.TryGetStage(link.StageId, out Stage linkStage))
             {
                 _linkStates.Push((true, _stage, _doc, inLink, _link));
                 _stage = linkStage;
@@ -584,9 +562,22 @@ internal class ExportContext : IExportContext, IDisposable
         _doc = state.doc;
         inLink = state.inLink;
         _link = state.link;
-        Xform linkXform = ExportManager.GetPrim(_doc.Title, finished.LinkId) as Xform;
-        usd.exporter.revit.log.info(linkXform.Path);
-        linkXform.SetTransform(finished.Transform);
+        usd.exporter.revit.log.info(finished.Prim.Path);
+        finished.Prim.SetTransform(finished.Transform);
+    }
+
+    private void createNestedLink(RevitLinkInstance instance)
+    {
+        Link link = Link.GetOrCreate(_stage, instance);
+        if (link != null)
+        {
+            Transform t = instance.GetTransform();
+            foreach (Link parent in new Link[] { _link }.Concat(_linkStates.Where(s => s.entered).Select(s => s.link)))
+            {
+                t = (parent == null) ? t : parent.Transform.Multiply(t);
+            }
+            SpatialElements.Export(instance.GetLinkDocument(), ExportManager.GetStage(link.StageId), _view, t);
+        }
     }
 
     public void OnMaterial(MaterialNode node)
@@ -597,14 +588,7 @@ internal class ExportContext : IExportContext, IDisposable
         usd.exporter.revit.log.info($"{_materialId.GetValue()}");
 #endif
 
-        if (inLink)
-        {
-            MaterialManager.UseMaterial(_link.MaterialStageId, _materialId.GetValue());
-        }
-        else
-        {
-            MaterialManager.UseMaterial(ExportManager.MaterialStage.Id, _materialId.GetValue());
-        }
+        MaterialManager.UseMaterial(_stage.MaterialStageId, _materialId.GetValue());
 
         if (ExportManager.IsCylinder(_element))
         {
