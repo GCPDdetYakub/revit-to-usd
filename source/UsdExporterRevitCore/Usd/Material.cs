@@ -561,7 +561,7 @@ internal class Material : Prim
         {
             return path;
         }
-        foreach (string part in path.Replace("/\\", "\\").Split('|').Reverse())
+        foreach (string part in Enumerable.Reverse(path.Replace("/\\", "\\").Split('|')))
         {
             string name = part.Trim().Replace('/', '\\');
             if (name.Length == 0)
