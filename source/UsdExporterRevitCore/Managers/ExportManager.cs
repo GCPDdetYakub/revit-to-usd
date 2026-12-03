@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd; ElementId.Value is not available before Revit 2024; separate prototypes for mirrored instances; every export is written to its own folder; categories by BuiltInCategory (names are localized); family prototypes of links
+// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd; ElementId.Value is not available before Revit 2024; separate prototypes for mirrored instances; every export is written to its own folder; categories by BuiltInCategory (names are localized); family prototypes of links; outside diameter of pipes
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Mechanical;
@@ -689,7 +689,7 @@ internal static class ExportManager
                             radius = outerDiameter.AsDouble() / 2.0;
                             break;
                         default:
-                            Parameter p = element.get_Parameter(BuiltInParameter.RBS_PIPE_DIAMETER_PARAM) ?? element.get_Parameter(BuiltInParameter.RBS_CURVE_DIAMETER_PARAM);
+                            Parameter p = element.get_Parameter(BuiltInParameter.RBS_PIPE_OUTER_DIAMETER) ?? element.get_Parameter(BuiltInParameter.RBS_CURVE_DIAMETER_PARAM);
                             radius = p.AsDouble() / 2.0;
                             break;
                     }
