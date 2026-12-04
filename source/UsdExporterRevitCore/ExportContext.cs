@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms; prototypes are found by the shape of the geometry; skipped and nested links restore the state of their parent; categories by BuiltInCategory; one path for the main model and links, nested links at any depth; color of elements without a material; placement of a link read from its instance
+// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms; prototypes are found by the shape of the geometry; skipped and nested links restore the state of their parent; categories by BuiltInCategory; one path for the main model and links, nested links at any depth; color of elements without a material; placement of a link read from its instance; lights in the chosen coordinate system
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Lighting;
@@ -444,15 +444,9 @@ internal class ExportContext : IExportContext, IDisposable
             Asset a = node.GetAsset();
             Transform t = node.GetTransform();
 
-            Scope lights;
-            if (_stage.Default.Children.Any(p => p.Name == "Lights"))
-            {
-                lights = _stage.Default.Children.Where(p => p.Name == "Lights").First() as Scope;
-            }
-            else
-            {
-                lights = new Scope(_stage.Id, "Lights", _stage.Default);
-            }
+            // lights are placed like the geometry: in the coordinate system chosen for the export
+            Prim root = ExportManager.GetGeometryRoot(_stage);
+            Scope lights = root.GetChild("Lights") as Scope ?? new Scope(_stage.Id, "Lights", root);
 
             Light light;
             LightType lightType = null;
