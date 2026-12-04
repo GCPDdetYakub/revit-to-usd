@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps; direction of the texture rotation; color list, roughness and relief of solid glass; color list of glazing; color list, transparency and gloss of water
+// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps; direction of the texture rotation; color list, roughness and relief of solid glass; color list of glazing; color list, transparency and gloss of water; offset of a rotated texture
 //
 using System;
 using System.Collections.Generic;
@@ -607,21 +607,30 @@ internal class Material : Prim
 
     private static void setTransform(SurfaceMap map, Asset asset)
     {
-        double transX = getFeet(asset, "texture_RealWorldOffsetX", 0);
-        double transY = getFeet(asset, "texture_RealWorldOffsetY", 0);
-        double scaleX = getFeet(asset, "texture_RealWorldScaleX", 1);
-        double scaleY = getFeet(asset, "texture_RealWorldScaleY", 1);
+        double offsetX = getFeet(asset, "texture_RealWorldOffsetX", 0);
+        double offsetY = getFeet(asset, "texture_RealWorldOffsetY", 0);
+        double sizeX = getFeet(asset, "texture_RealWorldScaleX", 1);
+        double sizeY = getFeet(asset, "texture_RealWorldScaleY", 1);
+        // Texture rotation in degrees (Appearance -> Image -> Transforms -> Rotation)
+        map.Rotate = (float)((asset.FindByName("texture_WAngle") as AssetPropertyDouble)?.Value ?? 0);
 
-        transX = (transX.Equals(0)) ? 0 : (scaleX.Equals(0)) ? transX : 1 - (transX / scaleX);
-        transY = (transY.Equals(0)) ? 0 : (scaleY.Equals(0)) ? transY : 1 - (transY / scaleY);
-        scaleX = (scaleX.Equals(0)) ? 0 : 1 / scaleX;
-        scaleY = (scaleY.Equals(0)) ? 0 : 1 / scaleY;
+        // Revit moves the image along the surface and turns it around the moved origin:
+        // st' = scale * rotate * (st - offset), so the translation is -scale * rotate * offset
+        double angle = map.Rotate * Math.PI / 180.0;
+        double turnedX = offsetX * Math.Cos(angle) - offsetY * Math.Sin(angle);
+        double turnedY = offsetX * Math.Sin(angle) + offsetY * Math.Cos(angle);
+        double transX = sizeX.Equals(0) ? offsetX : fraction(-turnedX / sizeX);
+        double transY = sizeY.Equals(0) ? offsetY : fraction(-turnedY / sizeY);
 
         map.HasTransform = true;
         map.Translate = new usd.exporter.revit.GfVec2f((float)transX, (float)transY);
-        map.Scale = new usd.exporter.revit.GfVec2f((float)scaleX, (float)scaleY);
-        // Texture rotation in degrees (Appearance -> Image -> Transforms -> Rotation)
-        map.Rotate = (float)((asset.FindByName("texture_WAngle") as AssetPropertyDouble)?.Value ?? 0);
+        map.Scale = new usd.exporter.revit.GfVec2f((float)(sizeX.Equals(0) ? 0 : 1 / sizeX), (float)(sizeY.Equals(0) ? 0 : 1 / sizeY));
+    }
+
+    // the image repeats, so only the part of the translation below one tile matters
+    private static double fraction(double value)
+    {
+        return Math.Abs(value) < 1e-9 ? 0 : value - Math.Floor(value);
     }
 
     private static double getFeet(Asset asset, string name, double defaultValue)
