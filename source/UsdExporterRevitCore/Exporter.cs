@@ -188,7 +188,6 @@ public static class Exporter
         update.DisplayMessage = "Process Spatial Elements";
         UpdateProgress(update);
 
-        // the spatial elements of nested links are exported together with the links
         SpatialElements.Export(doc, ExportManager.MainStage, view);
         foreach (KeyValuePair<long, Link> link in ExportManager.MainStage.Links)
         {

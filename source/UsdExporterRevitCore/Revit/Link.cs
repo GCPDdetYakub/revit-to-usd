@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: links by the Revit API instead of the parts of their names, nested links at any depth, a folder for every instance
+// Modified by GCPD, 2026: links by the Revit API instead of the parts of their names, nested links at any depth, a folder for every instance; nested links through their instances in the main model
 //
 using System;
 using System.Collections.Generic;
@@ -25,22 +25,14 @@ internal class Link
         StageId = stageId;
     }
 
-    // Links of the main model. Nested links are created when Revit exports them (see GetOrCreate).
+    // Links of the main model. Revit shows a nested link through its own instance in the main model,
+    // placed in the coordinates of the main model, so nested links are links of the main model too.
     public static void SetUpLinks(List<RevitLinkInstance> links)
     {
         foreach (RevitLinkInstance link in links)
         {
-            if (!IsNested(link))
-            {
-                GetOrCreate(ExportManager.MainStage, link);
-            }
+            GetOrCreate(ExportManager.MainStage, link);
         }
-    }
-
-    public static bool IsNested(RevitLinkInstance instance)
-    {
-        RevitLinkType type = instance.Document.GetElement(instance.GetTypeId()) as RevitLinkType;
-        return type != null && type.GetParentId() != ElementId.InvalidElementId;
     }
 
     // The link of an instance placed in the model of the stage (the main model or another link); null when it is not loaded.
