@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps; direction of the texture rotation; color list, roughness and relief of solid glass; color list of glazing; color list, transparency and gloss of water; offset of a rotated texture
+// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps; direction of the texture rotation; color list, roughness and relief of solid glass; color list of glazing; color list, transparency and gloss of water; offset of a rotated texture; water as glass
 //
 using System;
 using System.Collections.Generic;
@@ -905,8 +905,9 @@ internal class Material : Prim
                 break;
         }
         surface.NormalAmount = (surface.NormalMap == null) ? null : normalAmount;
-        // transparency and glossiness of the Autodesk material, water has no such properties
-        surface.Opacity = 0.4f;
+        // water lets the light through like glass; index of refraction and gloss of the Autodesk material
+        surface.Glass = true;
+        surface.Ior = 1.33f;
         surface.Roughness = 0.05f;
     }
     private void getMetallicPaintAttributes(Asset asset)
