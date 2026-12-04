@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms; prototypes are found by the shape of the geometry; skipped and nested links restore the state of their parent; categories by BuiltInCategory; one path for the main model and links, nested links at any depth; color of elements without a material
+// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms; prototypes are found by the shape of the geometry; skipped and nested links restore the state of their parent; categories by BuiltInCategory; one path for the main model and links, nested links at any depth; color of elements without a material; placement of a link read from its instance
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Lighting;
@@ -508,7 +508,8 @@ internal class ExportContext : IExportContext, IDisposable
                 inLink = true;
                 _link = link;
                 _doc = node.GetDocument();
-                _link.Transform = node.GetTransform();
+                // the placement read from the link instance itself; LinkNode.GetTransform() gives the same value
+                _link.Transform = (_element as RevitLinkInstance)?.GetTotalTransform() ?? node.GetTransform();
                 return RenderNodeAction.Proceed;
             }
         }
@@ -548,7 +549,7 @@ internal class ExportContext : IExportContext, IDisposable
         Link link = Link.GetOrCreate(_stage, instance);
         if (link != null)
         {
-            Transform t = instance.GetTransform();
+            Transform t = instance.GetTotalTransform();
             foreach (Link parent in new Link[] { _link }.Concat(_linkStates.Where(s => s.entered).Select(s => s.link)))
             {
                 t = (parent == null) ? t : parent.Transform.Multiply(t);

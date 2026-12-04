@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: Revit 2021-2023 support; OpenOptions.IgnoreExtensibleStorageSchemaConflict is not available in Revit 2021; Revit 2027 support; every export is written to its own folder; rooms and spaces of nested links, unloaded links are skipped
+// Modified by GCPD, 2026: Revit 2021-2023 support; OpenOptions.IgnoreExtensibleStorageSchemaConflict is not available in Revit 2021; Revit 2027 support; every export is written to its own folder; rooms and spaces of nested links, unloaded links are skipped; rooms of a link by the placement of its instance
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
@@ -198,7 +198,7 @@ public static class Exporter
                 return Result.Cancelled;
             }
             RevitLinkInstance linkInstance = linkInstances.First(l => l.Id.GetValue() == link.Key);
-            SpatialElements.Export(linkInstance.GetLinkDocument(), ExportManager.GetStage(link.Value.StageId), view, linkInstance.GetTransform());
+            SpatialElements.Export(linkInstance.GetLinkDocument(), ExportManager.GetStage(link.Value.StageId), view, linkInstance.GetTotalTransform());
         }
 
         // call revit export api
