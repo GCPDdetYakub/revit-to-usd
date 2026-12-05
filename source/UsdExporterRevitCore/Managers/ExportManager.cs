@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd; ElementId.Value is not available before Revit 2024; prototypes are found by the shape of the geometry; every export is written to its own folder; categories by BuiltInCategory (names are localized); family prototypes of links; outside diameter of pipes; phase filter parameter by id; one path for the main model and links: elements by stage, prototypes and families of any link
+// Modified by GCPD, 2026: temporary folders renamed to revit-to-usd; ElementId.Value is not available before Revit 2024; prototypes are found by the shape of the geometry; every export is written to its own folder; categories by BuiltInCategory (names are localized); family prototypes of links; outside diameter of pipes; phase filter parameter by id; one path for the main model and links: elements by stage, prototypes and families of any link; creator with the name and release of the plugin
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Mechanical;
@@ -72,6 +72,9 @@ internal static class ExportManager
     {
         usd.exporter.revit.core.startup();
         usd.exporter.revit.core.startupLog();
+        // the layers say which release of the plugin wrote them (the release version is set by tools/gcpd/build-all.ps1)
+        string release = (Attribute.GetCustomAttribute(typeof(ExportManager).Assembly, typeof(System.Reflection.AssemblyInformationalVersionAttribute)) as System.Reflection.AssemblyInformationalVersionAttribute)?.InformationalVersion;
+        usd.exporter.revit.core.setCreator("Revit to USD " + (string.IsNullOrEmpty(release) ? typeof(ExportManager).Assembly.GetName().Version.ToString(3) : release));
         Settings = settings;
         references.Clear();
 

@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: read UTF-8 strings from native core with stringutil.convertUTF8String; addTextureTransformToPreviewSurface; scalePreviewTexture, setMaterialOpacity; addPreviewSurfaceTexture
+// Modified by GCPD, 2026: read UTF-8 strings from native core with stringutil.convertUTF8String; addTextureTransformToPreviewSurface; scalePreviewTexture, setMaterialOpacity; addPreviewSurfaceTexture; setCreator
 //
 
 using System;
@@ -122,6 +122,9 @@ public class core
     // Core.
     [DllImport("usd_exporter_revit", EntryPoint = "usd_exporter_revit_core_startup", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
     public static extern bool usd_exporter_revit_core_startup();
+
+    [DllImport("usd_exporter_revit", EntryPoint = "usd_exporter_revit_core_setCreator", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
+    public static extern void usd_exporter_revit_core_setCreator(byte[] creator);
 
     // Log.
     [DllImport("usd_exporter_revit", EntryPoint = "usd_exporter_revit_core_startupLog", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
@@ -518,6 +521,12 @@ public class core
     public static bool addPreviewSurfaceTexture(long stage_id, string material_path, string texture_name, string file, bool normal, string surface_input)
     {
         return usd_exporter_revit_core_addPreviewSurfaceTexture(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(texture_name), Encoding.UTF8.GetBytes(file), normal, Encoding.UTF8.GetBytes(surface_input));
+    }
+
+    // GCPD, 2026: "<name> <version>" of the plugin for the creator of the layers ("Revit 2026 via <name> <version>")
+    public static void setCreator(string creator)
+    {
+        usd_exporter_revit_core_setCreator(Encoding.UTF8.GetBytes(creator + "\0"));
     }
 
     public static bool scalePreviewTexture(long stage_id, string material_path, string texture_name, GfVec4f factor)

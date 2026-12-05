@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: the creator written by the plugin: its own name and release version
 //
 
 #include "LayerAlgo.h"
@@ -16,6 +17,8 @@ namespace usd::exporter::revit::core
 {
 
 static const std::string g_authoringKey = "creator";
+// GCPD, 2026: name and version of the plugin given by the plugin itself; empty = the client name and version of the settings
+static std::string g_creator;
 
 bool hasLayerAuthoringMetadata(pxr::SdfLayerHandle layer)
 {
@@ -38,8 +41,16 @@ void setLayerAuthoringMetadata(pxr::SdfLayerHandle layer)
     const std::string& clientVersion = settings.clientVersion;
 
     VtDictionary data = layer->GetCustomLayerData();
-    data[g_authoringKey] = appName + " " + appVersion + " via " + clientName + " " + clientVersion;
+    data[g_authoringKey] = appName + " " + appVersion + " via " + (g_creator.empty() ? clientName + " " + clientVersion : g_creator);
     layer->SetCustomLayerData(data);
 }
 
 } // namespace usd::exporter::revit::core
+
+extern "C"
+{
+    USD_EXPORTER_REVIT_API void usd_exporter_revit_core_setCreator(const char* creator)
+    {
+        usd::exporter::revit::core::g_creator = (creator == nullptr) ? std::string() : std::string(creator);
+    }
+}
