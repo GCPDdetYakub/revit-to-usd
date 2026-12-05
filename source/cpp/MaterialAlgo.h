@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: usd_exporter_revit_core_addTextureTransformToPreviewSurface; scalePreviewTexture, setMaterialOpacity
+// Modified by GCPD, 2026: usd_exporter_revit_core_addTextureTransformToPreviewSurface; scalePreviewTexture, setMaterialOpacity; addPreviewSurfaceTexture
 //
 #pragma once
 
@@ -492,6 +492,12 @@ extern "C"
      * GCPD, 2026: multiplies the result of a UsdUVTexture shader of the material (its "scale" and "bias") by a factor: tint, bump strength.
      */
     USD_EXPORTER_REVIT_API bool usd_exporter_revit_core_scalePreviewTexture(const long int stage_id, const char* material_path, const char* texture_name, const pxr::GfVec4f factor);
+
+    /**
+     * GCPD, 2026: adds a UsdUVTexture to the UsdPreviewSurface of a material whose MDL shader is not OmniPBR (OmniGlass) and connects it
+     * to the input "surface_input" of the UsdPreviewSurface ("diffuseColor", "roughness" or "normal" when "normal" is true).
+     */
+    USD_EXPORTER_REVIT_API bool usd_exporter_revit_core_addPreviewSurfaceTexture(const long int stage_id, const char* material_path, const char* texture_name, const char* file, const bool normal, const char* surface_input);
 
     /**
      * GCPD, 2026: sets the "Opacity" input of the material interface.

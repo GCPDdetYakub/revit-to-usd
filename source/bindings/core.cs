@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: read UTF-8 strings from native core with stringutil.convertUTF8String; addTextureTransformToPreviewSurface; scalePreviewTexture, setMaterialOpacity
+// Modified by GCPD, 2026: read UTF-8 strings from native core with stringutil.convertUTF8String; addTextureTransformToPreviewSurface; scalePreviewTexture, setMaterialOpacity; addPreviewSurfaceTexture
 //
 
 using System;
@@ -222,6 +222,9 @@ public class core
 
     [DllImport("usd_exporter_revit", EntryPoint = "usd_exporter_revit_core_addTextureTransformToPreviewSurface", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
     public static extern bool usd_exporter_revit_core_addTextureTransformToPreviewSurface(long stage_id, byte[] material_path, byte[] texture_name, GfVec2f scale, float rotation, GfVec2f translation);
+
+    [DllImport("usd_exporter_revit", EntryPoint = "usd_exporter_revit_core_addPreviewSurfaceTexture", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
+    public static extern bool usd_exporter_revit_core_addPreviewSurfaceTexture(long stage_id, byte[] material_path, byte[] texture_name, byte[] file, bool normal, byte[] surface_input);
 
     [DllImport("usd_exporter_revit", EntryPoint = "usd_exporter_revit_core_scalePreviewTexture", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
     public static extern bool usd_exporter_revit_core_scalePreviewTexture(long stage_id, byte[] material_path, byte[] texture_name, GfVec4f factor);
@@ -510,6 +513,11 @@ public class core
     public static bool addTextureTransformToPreviewSurface(long stage_id, string material_path, string texture_name, GfVec2f scale, float rotation, GfVec2f translation)
     {
         return usd_exporter_revit_core_addTextureTransformToPreviewSurface(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(texture_name), scale, rotation, translation);
+    }
+
+    public static bool addPreviewSurfaceTexture(long stage_id, string material_path, string texture_name, string file, bool normal, string surface_input)
+    {
+        return usd_exporter_revit_core_addPreviewSurfaceTexture(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(texture_name), Encoding.UTF8.GetBytes(file), normal, Encoding.UTF8.GetBytes(surface_input));
     }
 
     public static bool scalePreviewTexture(long stage_id, string material_path, string texture_name, GfVec4f factor)

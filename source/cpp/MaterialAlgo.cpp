@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: UsdPrimvarReader varname authored as string (UsdPreviewSurface spec); UsdTransform2d for preview textures; scale and bias of normal textures; scalePreviewTexture, setMaterialOpacity; rotation before a non-uniform scale; asset inputs of MDL shaders are set as SdfAssetPath
+// Modified by GCPD, 2026: UsdPrimvarReader varname authored as string (UsdPreviewSurface spec); UsdTransform2d for preview textures; scale and bias of normal textures; scalePreviewTexture, setMaterialOpacity; rotation before a non-uniform scale; asset inputs of MDL shaders are set as SdfAssetPath; textures of the UsdPreviewSurface of glass
 //
 #include "MaterialAlgo.h"
 
@@ -1079,6 +1079,43 @@ UsdShadeMaterial defineOmniGlassMaterial(UsdStagePtr stage, const SdfPath& path,
     return material;
 }
 
+// GCPD, 2026: a UsdUVTexture of the UsdPreviewSurface only, for materials whose MDL shader is not OmniPBR (OmniGlass)
+bool addPreviewSurfaceTexture(UsdShadeMaterial& material, const TfToken& textureName, const SdfAssetPath& texturePath, bool normal, const TfToken& surfaceInput)
+{
+    UsdShadeShader psShader = computeEffectivePreviewSurfaceShader(material);
+    UsdShadeShader stShader = findOrCreateStPrimvarReader(material);
+    if (!psShader || !stShader)
+    {
+        return false;
+    }
+    UsdShadeShader texShader = UsdShadeShader::Define(material.GetPrim().GetStage(), material.GetPath().AppendChild(textureName));
+    texShader.CreateIdAttr(VtValue(_tokens->usdPreviewSurfaceUvTexture));
+    texShader.CreateInput(_tokens->usdPreviewSurfaceFile, SdfValueTypeNames->Asset).Set(texturePath);
+    texShader.CreateInput(_tokens->usdPreviewSurfaceSourceColorSpace, SdfValueTypeNames->Token).Set(surfaceInput == _tokens->usdPreviewSurfaceColor ? _tokens->colorSpaceAuto : _tokens->colorSpaceRaw);
+    texShader.CreateInput(_tokens->usdPreviewSurfaceWrapS, SdfValueTypeNames->Token).Set(_tokens->usdPreviewSurfaceRepeat);
+    texShader.CreateInput(_tokens->usdPreviewSurfaceWrapT, SdfValueTypeNames->Token).Set(_tokens->usdPreviewSurfaceRepeat);
+    texShader.CreateInput(UsdUtilsGetPrimaryUVSetName(), SdfValueTypeNames->Float2).ConnectToSource(stShader.GetOutput(_tokens->usdPreviewSurfaceResult));
+    if (normal)
+    {
+        texShader.CreateInput(_tokens->usdPreviewSurfaceFallback, SdfValueTypeNames->Float4).Set(GfVec4f(0.0f, 0.0f, 1.0f, 1.0f));
+        if (isEightBitTextureFormat(texturePath))
+        {
+            texShader.CreateInput(_tokens->usdPreviewSurfaceScale, SdfValueTypeNames->Float4).Set(GfVec4f(2, 2, 2, 1));
+            texShader.CreateInput(_tokens->usdPreviewSurfaceBias, SdfValueTypeNames->Float4).Set(GfVec4f(-1, -1, -1, 0));
+        }
+        psShader.CreateInput(surfaceInput, SdfValueTypeNames->Normal3f).ConnectToSource(texShader.CreateOutput(_tokens->usdPreviewSurfaceRgb, SdfValueTypeNames->Float3));
+    }
+    else if (surfaceInput == _tokens->usdPreviewSurfaceColor)
+    {
+        psShader.CreateInput(surfaceInput, SdfValueTypeNames->Color3f).ConnectToSource(texShader.CreateOutput(_tokens->usdPreviewSurfaceRgb, SdfValueTypeNames->Float3));
+    }
+    else
+    {
+        psShader.CreateInput(surfaceInput, SdfValueTypeNames->Float).ConnectToSource(texShader.CreateOutput(_tokens->usdPreviewSurfaceRedChannel, SdfValueTypeNames->Float));
+    }
+    return true;
+}
+
 } // namespace usd::exporter::revit::core
 
 extern "C"
@@ -1583,6 +1620,21 @@ extern "C"
             biasInput.Set(pxr::GfCompMult(bias, factor));
         }
         return true;
+    }
+
+    USD_EXPORTER_REVIT_API bool usd_exporter_revit_core_addPreviewSurfaceTexture(const long int stage_id, const char* material_path, const char* texture_name, const char* file, const bool normal, const char* surface_input)
+    {
+        pxr::UsdStagePtr stage = usd::exporter::revit::core::stageCache.findStageFromId(stage_id);
+        if (stage == nullptr)
+        {
+            return false;
+        }
+        pxr::UsdShadeMaterial material(stage->GetPrimAtPath(pxr::SdfPath(material_path)));
+        if (!material)
+        {
+            return false;
+        }
+        return usd::exporter::revit::core::addPreviewSurfaceTexture(material, pxr::TfToken(texture_name), pxr::SdfAssetPath(file), normal, pxr::TfToken(surface_input));
     }
 
     USD_EXPORTER_REVIT_API bool usd_exporter_revit_core_setMaterialOpacity(const long int stage_id, const char* material_path, const float opacity)

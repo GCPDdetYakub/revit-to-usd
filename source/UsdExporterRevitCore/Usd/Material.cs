@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps; direction of the texture rotation; color list, roughness and relief of solid glass; color list of glazing; color list, transparency and gloss of water; offset of a rotated texture; water as glass
+// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps; direction of the texture rotation; color list, roughness and relief of solid glass; color list of glazing; color list, transparency and gloss of water; offset of a rotated texture; water as glass; bump, roughness and color maps of glass in UsdPreviewSurface
 //
 using System;
 using System.Collections.Generic;
@@ -1131,7 +1131,12 @@ internal class MaterialAttributes
 
     // UsdPreviewSurface texture shaders of the maps
     private static readonly Dictionary<string, string> previewTextures =
-        new Dictionary<string, string>() { { OmniPBR.AlbedoMap, "DiffuseColorTex" }, { OmniPBR.NormalMap, "NormalTex" }, { OmniPBR.RoughnessMap, "RoughnessTex" }, { OmniPBR.MetallicMap, "MetallicTex" }, { OmniPBR.OpacityMap, "OpacityTex" } };
+        new Dictionary<string, string>() { { OmniPBR.AlbedoMap, "DiffuseColorTex" }, { OmniPBR.NormalMap, "NormalTex" }, { OmniPBR.RoughnessMap, "RoughnessTex" }, { OmniPBR.MetallicMap, "MetallicTex" }, { OmniPBR.OpacityMap, "OpacityTex" },
+            { OmniGlass.GlassMap, "DiffuseColorTex" }, { OmniGlass.NormalMap, "NormalTex" }, { OmniGlass.RoughnessMap, "RoughnessTex" } };
+
+    // the inputs of the UsdPreviewSurface for the maps of glass (OmniGlass has no Preview textures of its own)
+    private static readonly Dictionary<string, string> previewGlassInputs =
+        new Dictionary<string, string>() { { OmniGlass.GlassMap, "diffuseColor" }, { OmniGlass.NormalMap, "normal" }, { OmniGlass.RoughnessMap, "roughness" } };
 
     private List<string> alreadyWritten = new List<string>() { OmniGlass.GlassColor, OmniGlass.Ior, OmniGlass.RoughnessAmount, OmniPBR.AlbedoColor, OmniPBR.RoughnessAmount, OmniPBR.OpacityAmount, OmniPBR.OpacityOn, OmniPBR.MetallicAmount };
 
@@ -1202,6 +1207,11 @@ internal class MaterialAttributes
                     usd.exporter.revit.core.createMdlShaderInputAsset(stageId, materialPath, kvp.Key, kvp.Value, usd.exporter.revit.ColorSpace.eRaw);
                     break;
             }
+            // glass: the same map in the UsdPreviewSurface; opacity stays a value of its own
+            if (previewGlassInputs.TryGetValue(kvp.Key, out string surfaceInput))
+            {
+                usd.exporter.revit.core.addPreviewSurfaceTexture(stageId, materialPath, previewTextures[kvp.Key], kvp.Value, kvp.Key == OmniGlass.NormalMap, surfaceInput);
+            }
         }
         writePreviewTextures(stageId, materialPath);
     }
@@ -1225,6 +1235,10 @@ internal class MaterialAttributes
         if (Assets.ContainsKey(OmniPBR.NormalMap) && Floats.TryGetValue(OmniPBR.NormalAmount, out float amount))
         {
             usd.exporter.revit.core.scalePreviewTexture(stageId, materialPath, previewTextures[OmniPBR.NormalMap], new usd.exporter.revit.GfVec4f(amount, amount, 1.0f, 1.0f));
+        }
+        if (Assets.ContainsKey(OmniGlass.NormalMap) && Floats.TryGetValue(OmniGlass.NormalAmount, out float glassAmount))
+        {
+            usd.exporter.revit.core.scalePreviewTexture(stageId, materialPath, previewTextures[OmniGlass.NormalMap], new usd.exporter.revit.GfVec4f(glassAmount, glassAmount, 1.0f, 1.0f));
         }
     }
 
