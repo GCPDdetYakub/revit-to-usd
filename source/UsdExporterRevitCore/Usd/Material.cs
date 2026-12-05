@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps; direction of the texture rotation; color list, roughness and relief of solid glass; color list of glazing; color list, transparency and gloss of water; offset of a rotated texture; water as glass; bump, roughness and color maps of glass in UsdPreviewSurface; image fade of the generic color
+// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps; direction of the texture rotation; color list, roughness and relief of solid glass; color list of glazing; color list, transparency and gloss of water; offset of a rotated texture; water as glass; bump, roughness and color maps of glass in UsdPreviewSurface; image fade of the generic color; finish bumps of ceramic and stone, relief pattern of plastic, strength of the relief of stone and masonry, surface normal of layered materials
 //
 using System;
 using System.Collections.Generic;
@@ -659,6 +659,29 @@ internal class Material : Prim
         surface.ColorMap = getMap(asset, name, "albedo");
     }
 
+    // A second relief of a type (finish bumps or relief pattern), read when the type chose an image for it.
+    // USD has one normal map: when the first relief is there already, the second is reported in the log.
+    private void readFinishBump(Asset asset, string choiceName, string mapName, string amountName, int imageChoice)
+    {
+        int choice = getEnumOrIntValue(asset, choiceName);
+        if (choice <= 0)
+        {
+            return;
+        }
+        if (surface.NormalMap != null)
+        {
+            skipped.Add($"{choiceName}: second relief, USD has one normal map");
+        }
+        else if (choice == imageChoice)
+        {
+            readNormal(asset, mapName, getFloat(asset, amountName));
+        }
+        else
+        {
+            skipped.Add($"{choiceName}: procedural relief {choice}");
+        }
+    }
+
     // amount: strength of the bump, null = the one of the connected image
     private void readNormal(Asset asset, string name, float? amount = null)
     {
@@ -749,6 +772,10 @@ internal class Material : Prim
     {
         readColor(asset, AdvancedLayered.LayeredDiffuse);
         readNormal(asset, AdvancedLayered.LayeredNormal);
+        if (surface.NormalMap == null)
+        {
+            readNormal(asset, "surface_normal");
+        }
         surface.Roughness = getFloat(asset, AdvancedLayered.LayeredRoughness);
     }
     private void getPrismOpaqueAttributes(Asset asset)
@@ -778,7 +805,7 @@ internal class Material : Prim
     private void getMasonryCmuAttributes(Asset asset)
     {
         readColor(asset, MasonryCMU.MasonryCMUColor);
-        readNormal(asset, MasonryCMU.MasonryCMUPatternMap);
+        readNormal(asset, MasonryCMU.MasonryCMUPatternMap, getFloat(asset, "masonrycmu_pattern_height"));
     }
     private void getMetalAttributes(Asset asset)
     {
@@ -836,6 +863,8 @@ internal class Material : Prim
     {
         readColor(asset, PlasticVinyl.PlasticvinylColor);
         readNormal(asset, PlasticVinyl.PlasticvinylBumpMap, getFloat(asset, PlasticVinyl.PlasticvinylBumpAmount));
+        // relief pattern: none, custom image
+        readFinishBump(asset, "plasticvinyl_pattern", "plasticvinyl_pattern_map", "plasticvinyl_pattern_amount", 1);
         if (getEnumOrIntValue(asset, PlasticVinyl.PlasticvinylType) == 1) // transparent
         {
             surface.Opacity = 0.5f;
@@ -845,7 +874,18 @@ internal class Material : Prim
     private void getStoneAttributes(Asset asset)
     {
         readColor(asset, Stone.StoneColor);
-        readNormal(asset, Stone.StonePatternMap);
+        readNormal(asset, Stone.StonePatternMap, getFloat(asset, "stone_pattern_amount"));
+        // finish bumps: none, polished granite, stone wall, glossy marble (images of the Autodesk library), custom image
+        int finish = getEnumOrIntValue(asset, "stone_bump");
+        if (surface.NormalMap == null && finish >= 1 && finish <= 3)
+        {
+            surface.NormalMap = getLibraryMap(asset, new[] { "granite_tex", "stonewall_tex", "marble_tex" }[finish - 1], "normal");
+            surface.NormalAmount = (surface.NormalMap == null) ? null : getFloat(asset, "stone_bump_amount");
+        }
+        else
+        {
+            readFinishBump(asset, "stone_bump", "stone_bump_map", "stone_bump_amount", 4);
+        }
     }
     private void getWallPaintAttributes(Asset asset)
     {
@@ -885,6 +925,8 @@ internal class Material : Prim
     {
         readColor(asset, Ceramic.CeramicColor);
         readNormal(asset, Ceramic.CeramicPatternMap, getFloat(asset, Ceramic.CeramicPatternAmount));
+        // finish bumps: none, wavy (procedural), custom image
+        readFinishBump(asset, "ceramic_bump", "ceramic_bump_map", "ceramic_bump_amount", 2);
         surface.Roughness = fromList(getEnumOrIntValue(asset, Ceramic.CeramicApplication), 0.1f, 0.5f, 0.9f); // glossy, satin, matte
     }
     // Colors of the list of the water asset: tropical, algae, murky, reflecting pool, river, lake, ocean (PreviewColor.xml of the Autodesk library)
