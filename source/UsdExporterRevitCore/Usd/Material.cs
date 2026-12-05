@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps; direction of the texture rotation; color list, roughness and relief of solid glass; color list of glazing; color list, transparency and gloss of water; offset of a rotated texture; water as glass; bump, roughness and color maps of glass in UsdPreviewSurface; image fade of the generic color; finish bumps of ceramic and stone, relief pattern of plastic, strength of the relief of stone and masonry, surface normal of layered materials
+// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps; direction of the texture rotation; color list, roughness and relief of solid glass; color list of glazing; color list, transparency and gloss of water; offset of a rotated texture; water as glass; bump, roughness and color maps of glass in UsdPreviewSurface; image fade of the generic color; finish bumps of ceramic and stone, relief pattern of plastic, strength of the relief of stone and masonry, surface normal of layered materials; main color of tile and checker procedural maps
 //
 using System;
 using System.Collections.Generic;
@@ -657,6 +657,67 @@ internal class Material : Prim
     {
         surface.Color = getColor(asset, name);
         surface.ColorMap = getMap(asset, name, "albedo");
+        if (surface.ColorMap == null)
+        {
+            surface.Color = getProceduralColor(getConnectedAsset(asset.FindByName(name))) ?? surface.Color;
+        }
+    }
+
+    // The main color of a procedural map, its pattern is not exported (linear):
+    // tiles - the tile and grout colors mixed by their areas, checker - the average of the two colors.
+    private usd.exporter.revit.GfVec3f? getProceduralColor(Asset map)
+    {
+        if (map == null || map.FindByName("unifiedbitmap_Bitmap") != null)
+        {
+            return null;
+        }
+        if (map.Name == "TileSchema")
+        {
+            usd.exporter.revit.GfVec3f? tile = getColor(map, "tile_BrickColor");
+            usd.exporter.revit.GfVec3f? grout = getColor(map, "tile_MortarColor");
+            if (tile == null || grout == null)
+            {
+                return null;
+            }
+            double share = tileShare(map, "tile_HorizontalCount", "tile_HorizontalGap", "texture_RealWorldScaleX")
+                * tileShare(map, "tile_VerticalCount", "tile_VerticalGap", "texture_RealWorldScaleY");
+            skipped.Add($"procedural map TileSchema: tile color on {Math.Round(share * 100)} % of the area, grout on the rest");
+            return mix(tile.Value, grout.Value, share);
+        }
+        if (map.Name == "CheckerSchema")
+        {
+            usd.exporter.revit.GfVec3f? first = getColor(map, "checker_color1");
+            usd.exporter.revit.GfVec3f? second = getColor(map, "checker_color2");
+            if (first == null || second == null)
+            {
+                return null;
+            }
+            skipped.Add("procedural map CheckerSchema: average of the two colors");
+            return mix(first.Value, second.Value, 0.5);
+        }
+        return null;
+    }
+
+    // The part of the size of a tile that is not grout, along one direction of the image
+    private double tileShare(Asset map, string countName, string gapName, string sizeName)
+    {
+        double count = getFloat(map, countName) ?? 4.0;
+        double size = getFeet(map, sizeName, 1.0);
+        // the gap is a length; when Revit gives a number it is in inches, the unit of the Autodesk library
+        AssetProperty gapProperty = map.FindByName(gapName);
+        double gap = gapProperty is AssetPropertyDistance ? getFeet(map, gapName, 0)
+            : gapProperty is AssetPropertyDouble d ? d.Value / 12.0 : gapProperty is AssetPropertyFloat f ? f.Value / 12.0 : 0;
+        if (count <= 0 || size <= 0)
+        {
+            return 1.0;
+        }
+        double pitch = size / count;
+        return Math.Max(0.0, Math.Min(1.0, (pitch - gap) / pitch));
+    }
+
+    private static usd.exporter.revit.GfVec3f mix(usd.exporter.revit.GfVec3f a, usd.exporter.revit.GfVec3f b, double share)
+    {
+        return new usd.exporter.revit.GfVec3f((float)(a.x * share + b.x * (1 - share)), (float)(a.y * share + b.y * (1 - share)), (float)(a.z * share + b.z * (1 - share)));
     }
 
     // A second relief of a type (finish bumps or relief pattern), read when the type chose an image for it.
