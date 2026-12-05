@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps; direction of the texture rotation; color list, roughness and relief of solid glass; color list of glazing; color list, transparency and gloss of water; offset of a rotated texture; water as glass; bump, roughness and color maps of glass in UsdPreviewSurface
+// Modified by GCPD, 2026: texture rotation (texture_WAngle) exported; UsdTransform2d for UsdPreviewSurface textures; unique texture folder per material; one description of the surface for all asset types (type by BaseSchema, name or properties; tint; linear colors; a transform for every map), report in the log; color of elements without a material; mirror is an opaque reflecting surface; index of refraction of glazing from its reflectance; normal maps from height maps; direction of the texture rotation; color list, roughness and relief of solid glass; color list of glazing; color list, transparency and gloss of water; offset of a rotated texture; water as glass; bump, roughness and color maps of glass in UsdPreviewSurface; image fade of the generic color
 //
 using System;
 using System.Collections.Generic;
@@ -413,6 +413,21 @@ internal class Material : Prim
         }
     }
 
+    // An image with a fade below 100 % is replaced by the image mixed with the base color, as Revit shows it
+    private void fadeColorMap(Asset asset, string colorName, string fadeName)
+    {
+        SurfaceMap map = surface.ColorMap;
+        float fade = getFloat(asset, fadeName) ?? 1.0f;
+        if (map == null || fade >= 0.999f || !(find(asset, colorName) is AssetPropertyDoubleArray4d property))
+        {
+            return;
+        }
+        IList<double> c = property.GetValueAsDoubles();
+        Textures.Remove(this.TextureFolderAbsolute + System.IO.Path.GetFileName(map.Path));
+        map.Path = addTexture(FadedImage.Plan(map.SourceFile, c[0], c[1], c[2], fade), "albedo_faded");
+        map.SourceFile += $" (fade {Math.Round(fade * 100)} %)";
+    }
+
     // A height map is replaced by a normal map made from it
     private void convertHeightMap(SurfaceMap map)
     {
@@ -705,6 +720,7 @@ internal class Material : Prim
             return;
         }
         readColor(asset, Generic.GenericDiffuse);
+        fadeColorMap(asset, Generic.GenericDiffuse, "generic_diffuse_image_fade");
         readNormal(asset, Generic.GenericBumpMap, getFloat(asset, Generic.GenericBumpAmount));
         surface.RoughnessMap = getMap(asset, Generic.GenericGlossiness, "roughness") ?? getMap(asset, Generic.GenericReflectivityAt90deg, "roughness") ?? getMap(asset, Generic.GenericReflectivityAt0deg, "roughness");
         surface.OpacityMap = getMap(asset, Generic.GenericCutoutOpacity, "opacity");
