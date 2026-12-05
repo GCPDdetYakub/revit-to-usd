@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: UsdPrimvarReader varname authored as string (UsdPreviewSurface spec); UsdTransform2d for preview textures; scale and bias of normal textures; scalePreviewTexture, setMaterialOpacity; rotation before a non-uniform scale
+// Modified by GCPD, 2026: UsdPrimvarReader varname authored as string (UsdPreviewSurface spec); UsdTransform2d for preview textures; scale and bias of normal textures; scalePreviewTexture, setMaterialOpacity; rotation before a non-uniform scale; asset inputs of MDL shaders are set as SdfAssetPath
 //
 #include "MaterialAlgo.h"
 
@@ -1176,7 +1176,7 @@ extern "C"
 
         pxr::UsdShadeMaterial material(materialPrim);
 
-        pxr::UsdShadeInput input = usd::exporter::revit::core::createMdlShaderInput(material, pxr::TfToken(input_name), pxr::VtValue(value), pxr::SdfValueTypeNames->Asset, color_space);
+        pxr::UsdShadeInput input = usd::exporter::revit::core::createMdlShaderInput(material, pxr::TfToken(input_name), pxr::VtValue(pxr::SdfAssetPath(value)), pxr::SdfValueTypeNames->Asset, color_space);
 
         return input.GetAttr().IsValid();
     }
