@@ -73,6 +73,15 @@ Export settings: **Coordinate System = Internal Origin** (the log holds internal
   ```powershell
   & $hython tools\gcpd\verify\check_texture.py 'C:\path\model.usdc' --material Кирпич --expect 1300,1200
   ```
+- `compare_exports.py` — compares exports of one model made by different Revit versions or builds (the first file is
+  the reference): meshes, points, instances, lights, materials, world box and `creator`; meshes that differ in points,
+  faces or material; materials found in one file only; reflected prims (negative determinant) and meshes with the same
+  points whose world box or centroid moved by more than `--tol MM` (default 1). Replaces `check_mirror.py` when there
+  is no log of a diagnostic build: a lost or extra reflection moves the centroid of an asymmetric part. Differences in
+  points alone usually come from Revit's own triangulation. Options: `--details N` (default 20).
+  ```powershell
+  & $hython tools\gcpd\verify\compare_exports.py 'C:\path\2026\model.usdc' 'C:\path\2021\model.usdc'
+  ```
 - `check_paths.py` — every reference, payload and texture path in the folder of an export must be relative (`./...`),
   stay inside the folder and exist. `OmniPBR.mdl` and `OmniGlass.mdl` are skipped.
   ```powershell
