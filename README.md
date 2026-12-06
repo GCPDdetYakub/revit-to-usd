@@ -12,7 +12,6 @@ a good base, and this fork only builds on it.
 - Code: Apache License 2.0. Documentation: Creative Commons Attribution 4.0 (CC-BY-4.0).
   Original work © NVIDIA CORPORATION & AFFILIATES; changes © 2026 GCPD. See [LICENSE.md](LICENSE.md) and
   [Third_Party_Notices.md](Third_Party_Notices.md).
-- The fixes are offered back to NVIDIA. <!-- TODO: links to the pull requests -->
 
 ## 2. Glossary
 
@@ -50,7 +49,7 @@ The original plugin was made mainly for English Revit and a single model. The fo
 | Color and tint | Tint, image fade and elements without a material were not taken into account | Colors as Revit shows them |
 | Glass, water, mirror | Water was opaque, glass and water lost their maps, mirrors were transparent | Glass and water with relief, mirrors reflect |
 | Identical families | Mirrored windows and fittings of different shapes could share one shape | Every instance keeps its own shape and mirroring |
-| Pipes | Diameter, system material and short pieces were sometimes lost | Outside diameter, the material of the system, short and sloped pieces |
+| Pipes | Diameter, system material and short pieces were sometimes lost | Outside diameter, the material of the system, short and slightly sloped pieces |
 | BIM parameters | Quotes, numbers and equal names could be written wrong | Written in full |
 | Export folders | Exports overwrote each other's materials | Every export is a folder of its own |
 
@@ -99,7 +98,8 @@ Two typical sets:
 | Instance Families | on | on |
 | Include BIM Data | off | on |
 | Coordinate System | Internal Origin | Shared Coordinates |
-| Include Links, Lights | on | Links on |
+| Include Links | on | on |
+| Include Lights (Exported without instancing) | on | off |
 
 Use a local folder of your own for the export (not a network share or a cloud-synced folder): the files contain the
 geometry, names and parameters of the model. **Batch** exports several views or models at once.

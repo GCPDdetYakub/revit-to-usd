@@ -55,12 +55,6 @@ Close Revit before rebuilding, so the DLLs are not locked. Open `source/solution
 
 Logs: `%USERPROFILE%\.revit_to_usd\logs\Revit-<version>\UsdExporterRevit-<version>\<date_time>.log`.
 
-## Contributing
-
-Issues and pull requests: [github.com/GCPDdetYakub/revit-to-usd](https://github.com/GCPDdetYakub/revit-to-usd).
-Keep changes small, one fix per commit, and mark changed NVIDIA files with `Modified by GCPD, <year>: …`.
-[CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) are the original NVIDIA files.
-
 ---
 
 Based on the README of [NVIDIA usd-exporter-revit](https://github.com/NVIDIA-Omniverse/usd-exporter-revit#readme)
