@@ -49,7 +49,7 @@ The original plugin was made mainly for English Revit and a single model. The fo
 | Color and tint | Tint, image fade and elements without a material were not taken into account | Colors as Revit shows them |
 | Glass, water, mirror | Water was opaque, glass and water lost their maps, mirrors were transparent | Glass and water with relief, mirrors reflect |
 | Identical families | Mirrored windows and fittings of different shapes could share one shape | Every instance keeps its own shape and mirroring |
-| Pipes | Diameter, system material and short pieces were sometimes lost | Outside diameter, the material of the system, short and slightly sloped pieces |
+| Pipes | Diameter, system material and short pieces were sometimes lost | Outside diameter, the material of the system, short pieces, sloped pipes |
 | BIM parameters | Quotes, numbers and equal names could be written wrong | Written in full |
 | Export folders | Exports overwrote each other's materials | Every export is a folder of its own |
 
