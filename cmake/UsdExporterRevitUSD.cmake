@@ -1,6 +1,9 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 #
+# Modified by GCPD, 2026: the OpenUSD root can be replaced with the environment variable
+# GCPD_USD_ROOT (an OpenUSD built with names of its own), and the library prefix is read from the files.
+#
 # OpenUSD discovery for usd-exporter-revit. Does not use pxrConfig.cmake; instead adds
 # `<usd_root>/include` as a SYSTEM include and links individual USD libraries from `<usd_root>/lib`.
 #
@@ -9,6 +12,12 @@
 # Provides: usd_exporter_revit_usd_headers, PXR_VERSION, usd_exporter_revit_target_link_usd().
 
 include_guard(GLOBAL)
+
+# GCPD: an OpenUSD of our own (tools/gcpd/build-openusd.ps1) instead of the packman package.
+if(DEFINED ENV{GCPD_USD_ROOT} AND NOT "$ENV{GCPD_USD_ROOT}" STREQUAL "")
+    file(TO_CMAKE_PATH "$ENV{GCPD_USD_ROOT}" _gcpd_usd_root)
+    set(USD_EXPORTER_REVIT_USD_ROOT "${_gcpd_usd_root}" CACHE PATH "OpenUSD install root" FORCE)
+endif()
 
 if(NOT USD_EXPORTER_REVIT_USD_ROOT)
     foreach(_prefix IN LISTS CMAKE_PREFIX_PATH)
@@ -24,6 +33,15 @@ if(USD_EXPORTER_REVIT_USD_ROOT AND EXISTS "${USD_EXPORTER_REVIT_USD_ROOT}/includ
     set(USD_EXPORTER_REVIT_USD_INCLUDE_DIR "${USD_EXPORTER_REVIT_USD_ROOT}/include")
     set(USD_EXPORTER_REVIT_USD_LIB_DIR "${USD_EXPORTER_REVIT_USD_ROOT}/lib")
 
+    # GCPD: prefix of the library files (PXR_LIB_PREFIX), "usd_" in the NVIDIA package.
+    set(USD_EXPORTER_REVIT_USD_LIB_PREFIX "usd_")
+    file(GLOB _usd_tf_probe RELATIVE "${USD_EXPORTER_REVIT_USD_LIB_DIR}" "${USD_EXPORTER_REVIT_USD_LIB_DIR}/*tf.lib")
+    foreach(_probe IN LISTS _usd_tf_probe)
+        if(_probe MATCHES "^(.+_)tf\\.lib$")
+            set(USD_EXPORTER_REVIT_USD_LIB_PREFIX "${CMAKE_MATCH_1}")
+        endif()
+    endforeach()
+
     # Modular vs monolithic: absence of usdGeom module libs indicates monolithic usd_ms.
     file(GLOB _usd_modular_probe "${USD_EXPORTER_REVIT_USD_LIB_DIR}/*usdGeom*")
     if(_usd_modular_probe)
@@ -34,7 +52,7 @@ if(USD_EXPORTER_REVIT_USD_ROOT AND EXISTS "${USD_EXPORTER_REVIT_USD_ROOT}/includ
 
     file(STRINGS "${USD_EXPORTER_REVIT_USD_INCLUDE_DIR}/pxr/pxr.h" _pxr_ver_line REGEX "#define[ \t]+PXR_VERSION[ \t]+[0-9]+")
     string(REGEX MATCH "[0-9]+" PXR_VERSION "${_pxr_ver_line}")
-    message(STATUS "usd-exporter-revit: OpenUSD at ${USD_EXPORTER_REVIT_USD_ROOT} (PXR_VERSION=${PXR_VERSION}, monolithic=${USD_EXPORTER_REVIT_USD_MONOLITHIC})")
+    message(STATUS "usd-exporter-revit: OpenUSD at ${USD_EXPORTER_REVIT_USD_ROOT} (PXR_VERSION=${PXR_VERSION}, monolithic=${USD_EXPORTER_REVIT_USD_MONOLITHIC}, prefix=${USD_EXPORTER_REVIT_USD_LIB_PREFIX})")
 
     add_library(usd_exporter_revit_usd_headers INTERFACE)
     target_include_directories(usd_exporter_revit_usd_headers SYSTEM INTERFACE "${USD_EXPORTER_REVIT_USD_INCLUDE_DIR}")
@@ -109,9 +127,10 @@ function(usd_exporter_revit_target_link_usd target)
     else()
         foreach(_name ${ARGN})
             set(_var "USD_EXPORTER_REVIT_USDLIB_${_name}")
-            find_library(${_var} NAMES "usd_${_name}" "${_name}" PATHS "${USD_EXPORTER_REVIT_USD_LIB_DIR}" NO_DEFAULT_PATH)
+            unset(${_var} CACHE)  # GCPD: search again when the OpenUSD root or prefix changes
+            find_library(${_var} NAMES "${USD_EXPORTER_REVIT_USD_LIB_PREFIX}${_name}" "${_name}" PATHS "${USD_EXPORTER_REVIT_USD_LIB_DIR}" NO_DEFAULT_PATH)
             if(NOT ${_var})
-                message(FATAL_ERROR "OpenUSD library '${_name}' (usd_${_name}/${_name}) not found in ${USD_EXPORTER_REVIT_USD_LIB_DIR}")
+                message(FATAL_ERROR "OpenUSD library '${_name}' (${USD_EXPORTER_REVIT_USD_LIB_PREFIX}${_name}/${_name}) not found in ${USD_EXPORTER_REVIT_USD_LIB_DIR}")
             endif()
             target_link_libraries(${target} PRIVATE "${${_var}}")
         endforeach()
