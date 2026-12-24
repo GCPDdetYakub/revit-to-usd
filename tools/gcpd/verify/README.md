@@ -82,6 +82,13 @@ Export settings: **Coordinate System = Internal Origin** (the log holds internal
   ```powershell
   & $hython tools\gcpd\verify\compare_exports.py 'C:\path\2026\model.usdc' 'C:\path\2021\model.usdc'
   ```
+- `check_coexist.py` — loads the OpenUSD of Revit 2026/2027 and the core in one process, in both orders, and writes
+  a scene through the core. With the NVIDIA OpenUSD (`usd_` names) the second copy does not load (error 127); with
+  OpenUSD built by `tools\gcpd\build-openusd.ps1` (`rtusd_`) both work. Run with the Python of the build.
+  ```powershell
+  $py = '_build\target-deps\python\python.exe'
+  & $py -I tools\gcpd\verify\check_coexist.py '_build\gcpd-plugins\Revit2027_net10\RevitToUsd' 'C:\Program Files\Autodesk\Revit 2027\USD' core-first "$env:TEMP\coexist.usda"
+  ```
 - `check_paths.py` — every reference, payload and texture path in the folder of an export must be relative (`./...`),
   stay inside the folder and exist. `OmniPBR.mdl` and `OmniGlass.mdl` are skipped.
   ```powershell
