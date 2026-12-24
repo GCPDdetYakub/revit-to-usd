@@ -159,8 +159,11 @@ share it carefully.
 - 1.0.0 was checked in Revit 2021, 2022, 2023, 2024, 2025.5, 2026.5 and 2027.4; the 2025.0–2025.4 and 2026.0–2026.4
   archives are built only.
 - 1.1.0 was checked in Revit as release candidates with the same OpenUSD: rc.2 in Revit 2021, rc.1 in Revit 2026.5,
-  own-usd.2 in Revit 2027.4. The other 1.1.0 archives are built only. Outside Revit every archive was checked with the
-  core: the scene, strings (`cstring_test`), and loading together with the OpenUSD of Revit 2026 and 2027.
+  own-usd.2 in Revit 2027.4. The other 1.1.0 archives are built only. Outside Revit the native core of each of the nine
+  1.1.0 archives was checked: a test scene (byte for byte the same as with rc.2 for Revit 2027, apart from the
+  creator line), strings of 1–64 bytes through the bindings built from the source (`cstring_test`, .NET 8 and
+  .NET Framework 4.8), and loading together with the OpenUSD of Revit 2026 and of Revit 2027 in both orders. The C#
+  assemblies of the archives were not checked outside Revit.
 
 ## 12. For developers
 
