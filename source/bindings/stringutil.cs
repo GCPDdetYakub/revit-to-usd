@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: pass strings to native code as NUL-terminated UTF-8 (stringutil.toCString)
 //
 
 using System;
@@ -15,6 +16,19 @@ public class stringutil
     // Countermeasures against UTF-8 garbled characters in Windows environment.
     [DllImport("usd_exporter_revit", EntryPoint = "stringutil_getRawData", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
     public static extern void stringutil_getRawData(IntPtr ptr, out IntPtr data, out int size);
+
+    // Native code reads strings as const char*, so they must end with a NUL byte.
+    // Encoding.UTF8.GetBytes gives no NUL, and native code then reads past the end of the array.
+    // @param[in] value  String (must not be null).
+    // @return UTF-8 bytes followed by one NUL byte.
+    public static byte[] toCString(string value)
+    {
+        if (value == null)
+            throw new ArgumentNullException(nameof(value));
+        var buffer = new byte[Encoding.UTF8.GetByteCount(value) + 1];
+        Encoding.UTF8.GetBytes(value, 0, value.Length, buffer, 0);
+        return buffer;
+    }
 
     // Correctly return strings received from C as C# UTF-8.
     // @param[in] ptr   const char* in C language.
@@ -92,7 +106,7 @@ public class StringArrayToIntPtr
         _handleArray = new GCHandle[_stringArray.Length];
         for (int i = 0; i < _stringArray.Length; ++i)
         {
-            var buffer = Encoding.UTF8.GetBytes(_stringArray[i]);
+            var buffer = stringutil.toCString(_stringArray[i]);
             _handleArray[i] = GCHandle.Alloc(buffer, GCHandleType.Pinned);
             ptrArray[i] = _handleArray[i].AddrOfPinnedObject();
         }

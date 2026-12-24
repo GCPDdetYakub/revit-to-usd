@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: read UTF-8 strings from native core with stringutil.convertUTF8String; addTextureTransformToPreviewSurface; scalePreviewTexture, setMaterialOpacity; addPreviewSurfaceTexture; setCreator
+// Modified by GCPD, 2026: read UTF-8 strings from native core with stringutil.convertUTF8String; addTextureTransformToPreviewSurface; scalePreviewTexture, setMaterialOpacity; addPreviewSurfaceTexture; setCreator; pass strings to native code as NUL-terminated UTF-8 (stringutil.toCString)
 //
 
 using System;
@@ -353,7 +353,7 @@ public class core
     // CameraAlgo.
     public static string defineCamera(long stage_id, string prim_path, IntPtr cameraData)
     {
-        return usd.exporter.revit.stringutil.convertUTF8String(usd_exporter_revit_core_defineCamera(stage_id, Encoding.UTF8.GetBytes(prim_path), cameraData));
+        return usd.exporter.revit.stringutil.convertUTF8String(usd_exporter_revit_core_defineCamera(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), cameraData));
     }
 
     public static string defineCameraEx(
@@ -374,7 +374,7 @@ public class core
     {
         return usd.exporter.revit.stringutil.convertUTF8String(usd_exporter_revit_core_defineCameraEx(
             stage_id,
-            Encoding.UTF8.GetBytes(prim_path),
+            global::usd.exporter.revit.stringutil.toCString(prim_path),
             transform,
             perspective,
             horizontalAperture,
@@ -392,29 +392,29 @@ public class core
     // LightAlgo.
     public static string defineRectLight(long stage_id, string prim_path, float width, float height, float intensity, string texturePath = "")
     {
-        IntPtr intPtr = usd_exporter_revit_core_defineRectLight(stage_id, Encoding.UTF8.GetBytes(prim_path), width, height, intensity, (texturePath == "") ? null : Encoding.UTF8.GetBytes(texturePath));
+        IntPtr intPtr = usd_exporter_revit_core_defineRectLight(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), width, height, intensity, (texturePath == "") ? null : global::usd.exporter.revit.stringutil.toCString(texturePath));
         return usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 
     // LightCompatibility.
     public static void createEnableColorTemperatureAttr(long stage_id, string prim_path, bool value)
     {
-        usd_exporter_revit_core_createEnableColorTemperatureAttr(stage_id, Encoding.UTF8.GetBytes(prim_path), value);
+        usd_exporter_revit_core_createEnableColorTemperatureAttr(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), value);
     }
 
     public static void createColorTemperatureAttr(long stage_id, string prim_path, float value)
     {
-        usd_exporter_revit_core_createColorTemperatureAttr(stage_id, Encoding.UTF8.GetBytes(prim_path), value);
+        usd_exporter_revit_core_createColorTemperatureAttr(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), value);
     }
 
     public static void createLightExtentAttr(long stage_id, string prim_path)
     {
-        usd_exporter_revit_core_createLightExtentAttr(stage_id, Encoding.UTF8.GetBytes(prim_path));
+        usd_exporter_revit_core_createLightExtentAttr(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path));
     }
 
     public static void createIntensityAttr(long stage_id, string prim_path, float value)
     {
-        usd_exporter_revit_core_createIntensityAttr(stage_id, Encoding.UTF8.GetBytes(prim_path), value);
+        usd_exporter_revit_core_createIntensityAttr(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), value);
     }
 
     // MaterialAlgo.
@@ -427,121 +427,121 @@ public class core
 
     public static string createMaterial(long stage_id, string parent, string name)
     {
-        IntPtr intPtr = usd_exporter_revit_core_createMaterial(stage_id, Encoding.UTF8.GetBytes(parent), Encoding.UTF8.GetBytes(name));
+        IntPtr intPtr = usd_exporter_revit_core_createMaterial(stage_id, global::usd.exporter.revit.stringutil.toCString(parent), global::usd.exporter.revit.stringutil.toCString(name));
         return usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 
     public static string createMdlShader(long stage_id, string prim_path, string name, string mdlPath, string module, bool connectMaterialOutputs = true)
     {
-        IntPtr intPtr = usd_exporter_revit_core_createMdlShader(stage_id, Encoding.UTF8.GetBytes(prim_path), Encoding.UTF8.GetBytes(name), Encoding.UTF8.GetBytes(mdlPath), Encoding.UTF8.GetBytes(module), connectMaterialOutputs);
+        IntPtr intPtr = usd_exporter_revit_core_createMdlShader(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), global::usd.exporter.revit.stringutil.toCString(name), global::usd.exporter.revit.stringutil.toCString(mdlPath), global::usd.exporter.revit.stringutil.toCString(module), connectMaterialOutputs);
         return usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 
     public static bool createMdlShaderInputAsset(long stage_id, string material_path, string input_name, string value, ColorSpace color_space)
     {
-        return usd_exporter_revit_core_createMdlShaderInputAsset(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(input_name), Encoding.UTF8.GetBytes(value), color_space);
+        return usd_exporter_revit_core_createMdlShaderInputAsset(stage_id, global::usd.exporter.revit.stringutil.toCString(material_path), global::usd.exporter.revit.stringutil.toCString(input_name), global::usd.exporter.revit.stringutil.toCString(value), color_space);
     }
 
     public static bool createMdlShaderInputBool(long stage_id, string material_path, string input_name, bool value)
     {
-        return usd_exporter_revit_core_createMdlShaderInputBool(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(input_name), value);
+        return usd_exporter_revit_core_createMdlShaderInputBool(stage_id, global::usd.exporter.revit.stringutil.toCString(material_path), global::usd.exporter.revit.stringutil.toCString(input_name), value);
     }
 
     public static bool createMdlShaderInputInt(long stage_id, string material_path, string input_name, int value)
     {
-        return usd_exporter_revit_core_createMdlShaderInputInt(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(input_name), value);
+        return usd_exporter_revit_core_createMdlShaderInputInt(stage_id, global::usd.exporter.revit.stringutil.toCString(material_path), global::usd.exporter.revit.stringutil.toCString(input_name), value);
     }
 
     public static bool createMdlShaderInputFloat(long stage_id, string material_path, string input_name, float value)
     {
-        return usd_exporter_revit_core_createMdlShaderInputFloat(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(input_name), value);
+        return usd_exporter_revit_core_createMdlShaderInputFloat(stage_id, global::usd.exporter.revit.stringutil.toCString(material_path), global::usd.exporter.revit.stringutil.toCString(input_name), value);
     }
 
     public static bool createMdlShaderInputFloat2(long stage_id, string material_path, string input_name, GfVec2f value)
     {
-        return usd_exporter_revit_core_createMdlShaderInputFloat2(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(input_name), value);
+        return usd_exporter_revit_core_createMdlShaderInputFloat2(stage_id, global::usd.exporter.revit.stringutil.toCString(material_path), global::usd.exporter.revit.stringutil.toCString(input_name), value);
     }
 
     public static bool createMdlShaderInputColor3f(long stage_id, string material_path, string input_name, GfVec3f value)
     {
-        return usd_exporter_revit_core_createMdlShaderInputColor3f(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(input_name), value);
+        return usd_exporter_revit_core_createMdlShaderInputColor3f(stage_id, global::usd.exporter.revit.stringutil.toCString(material_path), global::usd.exporter.revit.stringutil.toCString(input_name), value);
     }
 
     public static void bindMaterial(long stage_id, string prim_path, string material_prim_path)
     {
-        usd_exporter_revit_core_bindMaterial(stage_id, Encoding.UTF8.GetBytes(prim_path), Encoding.UTF8.GetBytes(material_prim_path));
+        usd_exporter_revit_core_bindMaterial(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), global::usd.exporter.revit.stringutil.toCString(material_prim_path));
     }
 
     public static string defineOmniPbrMaterial(long stage_id, string prim_path, GfVec3f color, float opacity = 1.0f, float roughness = 0.5f, float metallic = 0.0f)
     {
-        IntPtr intPtr = usd_exporter_revit_core_defineOmniPbrMaterial(stage_id, Encoding.UTF8.GetBytes(prim_path), color, opacity, roughness, metallic);
+        IntPtr intPtr = usd_exporter_revit_core_defineOmniPbrMaterial(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), color, opacity, roughness, metallic);
         return usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 
     public static bool addEmissiveColorToPbrMaterial(long stage_id, string material_path, GfVec3f color, float intensity = 1000.0f)
     {
-        return usd_exporter_revit_core_addEmissiveColorToPbrMaterial(stage_id, Encoding.UTF8.GetBytes(material_path), color, intensity);
+        return usd_exporter_revit_core_addEmissiveColorToPbrMaterial(stage_id, global::usd.exporter.revit.stringutil.toCString(material_path), color, intensity);
     }
 
     public static bool addDiffuseTextureToPbrMaterial(long stage_id, string material_path, string texture_path)
     {
-        return usd_exporter_revit_core_addDiffuseTextureToPbrMaterial(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(texture_path));
+        return usd_exporter_revit_core_addDiffuseTextureToPbrMaterial(stage_id, global::usd.exporter.revit.stringutil.toCString(material_path), global::usd.exporter.revit.stringutil.toCString(texture_path));
     }
 
     public static bool addNormalTextureToPbrMaterial(long stage_id, string material_path, string texture_path)
     {
-        return usd_exporter_revit_core_addNormalTextureToPbrMaterial(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(texture_path));
+        return usd_exporter_revit_core_addNormalTextureToPbrMaterial(stage_id, global::usd.exporter.revit.stringutil.toCString(material_path), global::usd.exporter.revit.stringutil.toCString(texture_path));
     }
 
     public static bool addOrmTextureToPbrMaterial(long stage_id, string material_path, string texture_path)
     {
-        return usd_exporter_revit_core_addOrmTextureToPbrMaterial(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(texture_path));
+        return usd_exporter_revit_core_addOrmTextureToPbrMaterial(stage_id, global::usd.exporter.revit.stringutil.toCString(material_path), global::usd.exporter.revit.stringutil.toCString(texture_path));
     }
 
     public static bool addRoughnessTextureToPbrMaterial(long stage_id, string material_path, string texture_path)
     {
-        return usd_exporter_revit_core_addRoughnessTextureToPbrMaterial(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(texture_path));
+        return usd_exporter_revit_core_addRoughnessTextureToPbrMaterial(stage_id, global::usd.exporter.revit.stringutil.toCString(material_path), global::usd.exporter.revit.stringutil.toCString(texture_path));
     }
 
     public static bool addMetallicTextureToPbrMaterial(long stage_id, string material_path, string texture_path)
     {
-        return usd_exporter_revit_core_addMetallicTextureToPbrMaterial(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(texture_path));
+        return usd_exporter_revit_core_addMetallicTextureToPbrMaterial(stage_id, global::usd.exporter.revit.stringutil.toCString(material_path), global::usd.exporter.revit.stringutil.toCString(texture_path));
     }
 
     public static bool addOpacityTextureToPbrMaterial(long stage_id, string material_path, string texture_path)
     {
-        return usd_exporter_revit_core_addOpacityTextureToPbrMaterial(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(texture_path));
+        return usd_exporter_revit_core_addOpacityTextureToPbrMaterial(stage_id, global::usd.exporter.revit.stringutil.toCString(material_path), global::usd.exporter.revit.stringutil.toCString(texture_path));
     }
 
     public static bool addTextureTransformToPreviewSurface(long stage_id, string material_path, string texture_name, GfVec2f scale, float rotation, GfVec2f translation)
     {
-        return usd_exporter_revit_core_addTextureTransformToPreviewSurface(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(texture_name), scale, rotation, translation);
+        return usd_exporter_revit_core_addTextureTransformToPreviewSurface(stage_id, global::usd.exporter.revit.stringutil.toCString(material_path), global::usd.exporter.revit.stringutil.toCString(texture_name), scale, rotation, translation);
     }
 
     public static bool addPreviewSurfaceTexture(long stage_id, string material_path, string texture_name, string file, bool normal, string surface_input)
     {
-        return usd_exporter_revit_core_addPreviewSurfaceTexture(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(texture_name), Encoding.UTF8.GetBytes(file), normal, Encoding.UTF8.GetBytes(surface_input));
+        return usd_exporter_revit_core_addPreviewSurfaceTexture(stage_id, global::usd.exporter.revit.stringutil.toCString(material_path), global::usd.exporter.revit.stringutil.toCString(texture_name), global::usd.exporter.revit.stringutil.toCString(file), normal, global::usd.exporter.revit.stringutil.toCString(surface_input));
     }
 
     // GCPD, 2026: "<name> <version>" of the plugin for the creator of the layers ("Revit 2026 via <name> <version>")
     public static void setCreator(string creator)
     {
-        usd_exporter_revit_core_setCreator(Encoding.UTF8.GetBytes(creator + "\0"));
+        usd_exporter_revit_core_setCreator(global::usd.exporter.revit.stringutil.toCString(creator));
     }
 
     public static bool scalePreviewTexture(long stage_id, string material_path, string texture_name, GfVec4f factor)
     {
-        return usd_exporter_revit_core_scalePreviewTexture(stage_id, Encoding.UTF8.GetBytes(material_path), Encoding.UTF8.GetBytes(texture_name), factor);
+        return usd_exporter_revit_core_scalePreviewTexture(stage_id, global::usd.exporter.revit.stringutil.toCString(material_path), global::usd.exporter.revit.stringutil.toCString(texture_name), factor);
     }
 
     public static bool setMaterialOpacity(long stage_id, string material_path, float opacity)
     {
-        return usd_exporter_revit_core_setMaterialOpacity(stage_id, Encoding.UTF8.GetBytes(material_path), opacity);
+        return usd_exporter_revit_core_setMaterialOpacity(stage_id, global::usd.exporter.revit.stringutil.toCString(material_path), opacity);
     }
 
     public static string defineOmniGlassMaterial(long stage_id, string prim_path, GfVec3f color, float indexOfRefraction = 1.491f, float roughness = 0.02f)
     {
-        IntPtr intPtr = usd_exporter_revit_core_defineOmniGlassMaterial(stage_id, Encoding.UTF8.GetBytes(prim_path), color, indexOfRefraction, roughness);
+        IntPtr intPtr = usd_exporter_revit_core_defineOmniGlassMaterial(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), color, indexOfRefraction, roughness);
         return usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 
@@ -568,29 +568,29 @@ public class core
     {
         IntPtr intPtr = usd_exporter_revit_core_definePolyMesh(
             stage_id,
-            Encoding.UTF8.GetBytes(prim_path),
+            global::usd.exporter.revit.stringutil.toCString(prim_path),
             faceVertexCounts,
             (faceVertexCounts != null) ? faceVertexCounts.Length : 0,
             faceVertexIndices,
             (faceVertexIndices != null) ? faceVertexIndices.Length : 0,
             points,
             (points != null) ? points.Length : 0,
-            Encoding.UTF8.GetBytes(normalsInterporation),
+            global::usd.exporter.revit.stringutil.toCString(normalsInterporation),
             normals,
             (normals != null) ? normals.Length : 0,
             normalsIndices,
             (normalsIndices != null) ? normalsIndices.Length : 0,
-            Encoding.UTF8.GetBytes(uvsInterporation),
+            global::usd.exporter.revit.stringutil.toCString(uvsInterporation),
             uvs,
             (uvs != null) ? uvs.Length : 0,
             uvsIndices,
             (uvsIndices != null) ? uvsIndices.Length : 0,
-            Encoding.UTF8.GetBytes(displayColorInterporation),
+            global::usd.exporter.revit.stringutil.toCString(displayColorInterporation),
             displayColor,
             (displayColor != null) ? displayColor.Length : 0,
             displayColorIndices,
             (displayColorIndices != null) ? displayColorIndices.Length : 0,
-            Encoding.UTF8.GetBytes(displayOpacityInterporation),
+            global::usd.exporter.revit.stringutil.toCString(displayOpacityInterporation),
             displayOpacity,
             (displayOpacity != null) ? displayOpacity.Length : 0,
             displayOpacityIndices,
@@ -602,18 +602,18 @@ public class core
     // PrimAlgo.
     public static string getDisplayName(long stage_id, string prim_path)
     {
-        IntPtr intPtr = usd_exporter_revit_core_getDisplayName(stage_id, Encoding.UTF8.GetBytes(prim_path));
+        IntPtr intPtr = usd_exporter_revit_core_getDisplayName(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path));
         return usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 
     public static bool setDisplayName(long stage_id, string prim_path, string name)
     {
-        return usd_exporter_revit_core_setDisplayName(stage_id, Encoding.UTF8.GetBytes(prim_path), Encoding.UTF8.GetBytes(name));
+        return usd_exporter_revit_core_setDisplayName(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), global::usd.exporter.revit.stringutil.toCString(name));
     }
 
     public static string getValidPrimName(long stage_id, string name)
     {
-        IntPtr intPtr = usd_exporter_revit_core_getValidPrimName(stage_id, Encoding.UTF8.GetBytes(name));
+        IntPtr intPtr = usd_exporter_revit_core_getValidPrimName(stage_id, global::usd.exporter.revit.stringutil.toCString(name));
         return usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 
@@ -653,33 +653,33 @@ public class core
     // StageAlgo.
     public static long createStage(string identifier, string defaultPrimName, string upAxis = "Y", double linearUnits = 0.01)
     {
-        return usd_exporter_revit_core_createStage(Encoding.UTF8.GetBytes(identifier), Encoding.UTF8.GetBytes(defaultPrimName), Encoding.UTF8.GetBytes(upAxis), linearUnits);
+        return usd_exporter_revit_core_createStage(global::usd.exporter.revit.stringutil.toCString(identifier), global::usd.exporter.revit.stringutil.toCString(defaultPrimName), global::usd.exporter.revit.stringutil.toCString(upAxis), linearUnits);
     }
 
     public static void saveStage(long stage_id, string commit = "")
     {
-        usd_exporter_revit_core_saveStage(stage_id, Encoding.UTF8.GetBytes(commit));
+        usd_exporter_revit_core_saveStage(stage_id, global::usd.exporter.revit.stringutil.toCString(commit));
     }
 
     public static bool createUsdzPackage(string assetPath, string usdzFilePath)
     {
-        return usd_exporter_revit_core_createUsdzPackage(Encoding.UTF8.GetBytes(assetPath), Encoding.UTF8.GetBytes(usdzFilePath));
+        return usd_exporter_revit_core_createUsdzPackage(global::usd.exporter.revit.stringutil.toCString(assetPath), global::usd.exporter.revit.stringutil.toCString(usdzFilePath));
     }
 
     // XformAlgo.
     public static bool setLocalTransform(long stage_id, string prim_path, double[,] transform)
     {
-        return usd_exporter_revit_core_setLocalTransform(stage_id, Encoding.UTF8.GetBytes(prim_path), transform);
+        return usd_exporter_revit_core_setLocalTransform(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), transform);
     }
 
     public static bool setLocalTransformPivot(long stage_id, string path, double[,] transform, GfVec3d pivot)
     {
-        return usd_exporter_revit_core_setLocalTransformPivot(stage_id, Encoding.UTF8.GetBytes(path), transform, pivot);
+        return usd_exporter_revit_core_setLocalTransformPivot(stage_id, global::usd.exporter.revit.stringutil.toCString(path), transform, pivot);
     }
 
     public static bool setLocalTransformMatrix(long stage_id, string prim_path, double[,] transform)
     {
-        return usd_exporter_revit_core_setLocalTransformMatrix(stage_id, Encoding.UTF8.GetBytes(prim_path), transform);
+        return usd_exporter_revit_core_setLocalTransformMatrix(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), transform);
     }
 
     public static void getLocalTransformComponents(long stage_id, string prim_path, out GfVec3d translation, out GfVec3d pivot, out GfVec3d rotation, out RotationOrder rotationOrder, out GfVec3d scale)
@@ -690,7 +690,7 @@ public class core
         IntPtr _pivot = IntPtr.Zero;
         IntPtr _rotation = IntPtr.Zero;
         IntPtr _scale = IntPtr.Zero;
-        usd_exporter_revit_core_getLocalTransformComponents(stage_id, Encoding.UTF8.GetBytes(prim_path), out _translation, out _pivot, out _rotation, out rotationOrder, out _scale);
+        usd_exporter_revit_core_getLocalTransformComponents(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), out _translation, out _pivot, out _rotation, out rotationOrder, out _scale);
 
         translation = (GfVec3d)Marshal.PtrToStructure(_translation, typeof(GfVec3d));
         pivot = (GfVec3d)Marshal.PtrToStructure(_pivot, typeof(GfVec3d));
@@ -700,18 +700,18 @@ public class core
 
     public static string defineXform(long stage_id, string prim_path)
     {
-        IntPtr intPtr = usd_exporter_revit_core_defineXform(stage_id, Encoding.UTF8.GetBytes(prim_path));
+        IntPtr intPtr = usd_exporter_revit_core_defineXform(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path));
         return usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 
     public static double getGeomLinearUnits(string name)
     {
-        return usd_exporter_revit_getGeomLinearUnits(Encoding.UTF8.GetBytes(name));
+        return usd_exporter_revit_getGeomLinearUnits(global::usd.exporter.revit.stringutil.toCString(name));
     }
 
     public static double getMetersPerUnitFromFile(string filePath)
     {
-        return usd_exporter_revit_core_getMetersPerUnitFromFile(Encoding.UTF8.GetBytes(filePath));
+        return usd_exporter_revit_core_getMetersPerUnitFromFile(global::usd.exporter.revit.stringutil.toCString(filePath));
     }
 }
 }

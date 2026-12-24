@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: read UTF-8 strings from native core with stringutil.convertUTF8String
+// Modified by GCPD, 2026: read UTF-8 strings from native core with stringutil.convertUTF8String; pass strings to native code as NUL-terminated UTF-8 (stringutil.toCString)
 //
 
 using System;
@@ -19,7 +19,7 @@ public class cylinder
 
     public static string define(long stage_id, string parent_path, string name, GfVec3f start, GfVec3f end, double radius)
     {
-        IntPtr intPtr = pxr_usd_defineCylinder(stage_id, Encoding.UTF8.GetBytes(parent_path), Encoding.UTF8.GetBytes(name), start, end, radius);
+        IntPtr intPtr = pxr_usd_defineCylinder(stage_id, global::usd.exporter.revit.stringutil.toCString(parent_path), global::usd.exporter.revit.stringutil.toCString(name), start, end, radius);
         return global::usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 }
@@ -30,7 +30,7 @@ public class scope
 
     public static string define(long stage_id, string parent_path, string name)
     {
-        IntPtr intPtr = pxr_usd_defineScope(stage_id, Encoding.UTF8.GetBytes(parent_path), Encoding.UTF8.GetBytes(name));
+        IntPtr intPtr = pxr_usd_defineScope(stage_id, global::usd.exporter.revit.stringutil.toCString(parent_path), global::usd.exporter.revit.stringutil.toCString(name));
         return global::usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 }

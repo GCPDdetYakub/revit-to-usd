@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: pass strings to native code as NUL-terminated UTF-8 (stringutil.toCString)
 //
 
 using System;
@@ -17,7 +18,7 @@ public class variantSet
 
     public static void addSetToPrim(long stage_id, string prim_path, string set_name)
     {
-        pxr_usd_addVariantSet(stage_id, Encoding.UTF8.GetBytes(prim_path), Encoding.UTF8.GetBytes(set_name));
+        pxr_usd_addVariantSet(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), global::usd.exporter.revit.stringutil.toCString(set_name));
     }
 
     [DllImport("usd_exporter_revit", EntryPoint = "pxr_usd_addVariantOption", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
@@ -25,7 +26,7 @@ public class variantSet
 
     public static void addOptionToSet(long stage_id, string prim_path, string set_name, string option_name)
     {
-        pxr_usd_addVariantOption(stage_id, Encoding.UTF8.GetBytes(prim_path), Encoding.UTF8.GetBytes(set_name), Encoding.UTF8.GetBytes(option_name));
+        pxr_usd_addVariantOption(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), global::usd.exporter.revit.stringutil.toCString(set_name), global::usd.exporter.revit.stringutil.toCString(option_name));
     }
 
     [DllImport("usd_exporter_revit", EntryPoint = "pxr_usd_setVariantSelection", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
@@ -33,7 +34,7 @@ public class variantSet
 
     public static void setSelection(long stage_id, string prim_path, string set_name, string option_name)
     {
-        pxr_usd_setVariantSelection(stage_id, Encoding.UTF8.GetBytes(prim_path), Encoding.UTF8.GetBytes(set_name), Encoding.UTF8.GetBytes(option_name));
+        pxr_usd_setVariantSelection(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), global::usd.exporter.revit.stringutil.toCString(set_name), global::usd.exporter.revit.stringutil.toCString(option_name));
     }
 }
 }

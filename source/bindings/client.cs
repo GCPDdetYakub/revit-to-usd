@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: pass strings to native code as NUL-terminated UTF-8 (stringutil.toCString)
 //
 
 using System;
@@ -14,7 +15,7 @@ public class client
     public static extern bool usd_exporter_revit_file_client_is_local_uri(byte[] uri);
     public static bool isLocalUri(string uri)
     {
-        return usd_exporter_revit_file_client_is_local_uri(Encoding.UTF8.GetBytes(uri));
+        return usd_exporter_revit_file_client_is_local_uri(global::usd.exporter.revit.stringutil.toCString(uri));
     }
 }
 }

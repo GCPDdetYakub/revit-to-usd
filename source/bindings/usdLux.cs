@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: read UTF-8 strings from native core with stringutil.convertUTF8String
+// Modified by GCPD, 2026: read UTF-8 strings from native core with stringutil.convertUTF8String; pass strings to native code as NUL-terminated UTF-8 (stringutil.toCString)
 //
 
 using System;
@@ -18,7 +18,7 @@ public class cylinderLight
 
     public static string define(long stage_id, string parent_path, string name, float length, float radius, float intensity)
     {
-        IntPtr intPtr = pxr_usd_defineCylinderLight(stage_id, Encoding.UTF8.GetBytes(parent_path), Encoding.UTF8.GetBytes(name), length, radius, intensity);
+        IntPtr intPtr = pxr_usd_defineCylinderLight(stage_id, global::usd.exporter.revit.stringutil.toCString(parent_path), global::usd.exporter.revit.stringutil.toCString(name), length, radius, intensity);
         return global::usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 }
@@ -30,7 +30,7 @@ public class diskLight
 
     public static string define(long stage_id, string parent_path, string name, float radius, float intensity)
     {
-        IntPtr intPtr = pxr_usd_defineDiskLight(stage_id, Encoding.UTF8.GetBytes(parent_path), Encoding.UTF8.GetBytes(name), radius, intensity);
+        IntPtr intPtr = pxr_usd_defineDiskLight(stage_id, global::usd.exporter.revit.stringutil.toCString(parent_path), global::usd.exporter.revit.stringutil.toCString(name), radius, intensity);
         return global::usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 }
@@ -42,7 +42,7 @@ public class sphereLight
 
     public static string define(long stage_id, string parent_path, string name, float radius, float intensity)
     {
-        IntPtr intPtr = pxr_usd_defineSphereLight(stage_id, Encoding.UTF8.GetBytes(parent_path), Encoding.UTF8.GetBytes(name), radius, intensity);
+        IntPtr intPtr = pxr_usd_defineSphereLight(stage_id, global::usd.exporter.revit.stringutil.toCString(parent_path), global::usd.exporter.revit.stringutil.toCString(name), radius, intensity);
         return global::usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 }
@@ -54,7 +54,7 @@ public class shapingApi
 
     public static void createIesFileAttr(long stage_id, string light_path, string file_path)
     {
-        pxr_usd_createLuxShapingApiIesFileAttr(stage_id, Encoding.UTF8.GetBytes(light_path), Encoding.UTF8.GetBytes(file_path));
+        pxr_usd_createLuxShapingApiIesFileAttr(stage_id, global::usd.exporter.revit.stringutil.toCString(light_path), global::usd.exporter.revit.stringutil.toCString(file_path));
     }
 
     [DllImport("usd_exporter_revit", EntryPoint = "pxr_usd_createLuxShapingApiIesFileAttrAtTime", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
@@ -62,7 +62,7 @@ public class shapingApi
 
     public static void createIesFileAttrAtTime(long stage_id, string light_path, string file_path, double time = 0.0)
     {
-        pxr_usd_createLuxShapingApiIesFileAttrAtTime(stage_id, Encoding.UTF8.GetBytes(light_path), Encoding.UTF8.GetBytes(file_path), time);
+        pxr_usd_createLuxShapingApiIesFileAttrAtTime(stage_id, global::usd.exporter.revit.stringutil.toCString(light_path), global::usd.exporter.revit.stringutil.toCString(file_path), time);
     }
 }
 }

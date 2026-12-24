@@ -97,3 +97,17 @@ Export settings: **Coordinate System = Internal Origin** (the log holds internal
 - `rtu_log.py` — shared helpers (log parsing, USD bounding boxes).
 
 Exit code: 0 — all checked elements are in place, 1 — problems found, 2 — usage error.
+
+## cstring_test
+
+Checks that strings reach the native core intact. Strings of 1–64 UTF-8 bytes (ASCII and Cyrillic) go through
+the bindings many times under memory pressure, and once more from native memory where non-zero bytes follow
+the encoded string. The saved stage must hold every name and value exactly. Builds for .NET 8 and .NET Framework 4.8.
+
+```
+dotnet build tools\gcpd\verify\cstring_test -c Release
+tools\gcpd\verify\cstring_test\bin\Release\net8.0\cstring_test.exe <folder with usd_exporter_revit.dll> <out.usda> [rounds]
+```
+
+`-p:BindingsDir=<folder>` builds it against another copy of `source\bindings` (for example, the code before
+the fix: there it fails).

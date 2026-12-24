@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: read UTF-8 strings from native core with stringutil.convertUTF8String
+// Modified by GCPD, 2026: read UTF-8 strings from native core with stringutil.convertUTF8String; pass strings to native code as NUL-terminated UTF-8 (stringutil.toCString)
 //
 
 using System;
@@ -27,7 +27,7 @@ public class classPrim
 
     public static string define(long stage_id, string parent_path, string name)
     {
-        IntPtr intPtr = pxr_usd_defineClass(stage_id, Encoding.UTF8.GetBytes(parent_path), Encoding.UTF8.GetBytes(name));
+        IntPtr intPtr = pxr_usd_defineClass(stage_id, global::usd.exporter.revit.stringutil.toCString(parent_path), global::usd.exporter.revit.stringutil.toCString(name));
         return global::usd.exporter.revit.stringutil.convertUTF8String(intPtr);
     }
 }
@@ -38,7 +38,7 @@ public class prim
 
     public static void setInstanceable(long stage_id, string prim_path, bool value)
     {
-        pxr_usd_setInstanceable(stage_id, Encoding.UTF8.GetBytes(prim_path), value);
+        pxr_usd_setInstanceable(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), value);
     }
 
     [DllImport("usd_exporter_revit", EntryPoint = "pxr_usd_setVisibility", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
@@ -46,7 +46,7 @@ public class prim
 
     public static void setVisibility(long stage_id, string prim_path, bool value)
     {
-        pxr_usd_setVisibility(stage_id, Encoding.UTF8.GetBytes(prim_path), value);
+        pxr_usd_setVisibility(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), value);
     }
 
     [DllImport("usd_exporter_revit", EntryPoint = "pxr_usd_setDoNotCastShadows", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
@@ -54,7 +54,7 @@ public class prim
 
     public static void setDoNotCastShadows(long stage_id, string prim_path, bool value)
     {
-        pxr_usd_setDoNotCastShadows(stage_id, Encoding.UTF8.GetBytes(prim_path), value);
+        pxr_usd_setDoNotCastShadows(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), value);
     }
 
     [DllImport("usd_exporter_revit", EntryPoint = "pxr_usd_setKind", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
@@ -62,7 +62,7 @@ public class prim
 
     public static void setKind(long stage_id, string prim_path, Kind kind)
     {
-        pxr_usd_setKind(stage_id, Encoding.UTF8.GetBytes(prim_path), kind);
+        pxr_usd_setKind(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), kind);
     }
 
     [DllImport("usd_exporter_revit", EntryPoint = "pxr_usd_createStringAttribute", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
@@ -70,7 +70,7 @@ public class prim
 
     public static void createStringAttribute(long stage_id, string prim_path, string name, string value)
     {
-        pxr_usd_createStringAttribute(stage_id, Encoding.UTF8.GetBytes(prim_path), Encoding.UTF8.GetBytes(name), Encoding.UTF8.GetBytes(value));
+        pxr_usd_createStringAttribute(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), global::usd.exporter.revit.stringutil.toCString(name), global::usd.exporter.revit.stringutil.toCString(value));
     }
 
     [DllImport("usd_exporter_revit", EntryPoint = "pxr_usd_setAttributeDisplayName", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
@@ -78,7 +78,7 @@ public class prim
 
     public static void setAttributeDisplayName(long stage_id, string prim_path, string attr_name, string display_name)
     {
-        pxr_usd_setAttributeDisplayName(stage_id, Encoding.UTF8.GetBytes(prim_path), Encoding.UTF8.GetBytes(attr_name), Encoding.UTF8.GetBytes(display_name));
+        pxr_usd_setAttributeDisplayName(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), global::usd.exporter.revit.stringutil.toCString(attr_name), global::usd.exporter.revit.stringutil.toCString(display_name));
     }
 
     [DllImport("usd_exporter_revit", EntryPoint = "pxr_usd_addPayload", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
@@ -86,7 +86,7 @@ public class prim
 
     public static void addPayload(long stage_id, string prim_path, string payload_path)
     {
-        pxr_usd_addPayload(stage_id, Encoding.UTF8.GetBytes(prim_path), Encoding.UTF8.GetBytes(payload_path));
+        pxr_usd_addPayload(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), global::usd.exporter.revit.stringutil.toCString(payload_path));
     }
 
     [DllImport("usd_exporter_revit", EntryPoint = "pxr_usd_addReference", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
@@ -94,7 +94,7 @@ public class prim
 
     public static void addReference(long stage_id, string prim_path, string reference_path)
     {
-        pxr_usd_addReference(stage_id, Encoding.UTF8.GetBytes(prim_path), Encoding.UTF8.GetBytes(reference_path));
+        pxr_usd_addReference(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), global::usd.exporter.revit.stringutil.toCString(reference_path));
     }
 
     [DllImport("usd_exporter_revit", EntryPoint = "pxr_usd_addInternalReference", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
@@ -102,14 +102,14 @@ public class prim
 
     public static void addInternalReference(long stage_id, string prim_path, string reference_path)
     {
-        pxr_usd_addInternalReference(stage_id, Encoding.UTF8.GetBytes(prim_path), Encoding.UTF8.GetBytes(reference_path));
+        pxr_usd_addInternalReference(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), global::usd.exporter.revit.stringutil.toCString(reference_path));
     }
 
     [DllImport("usd_exporter_revit", EntryPoint = "pxr_usd_setPrimToOver", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)] // NOSONAR
     private static extern void pxr_usd_setPrimToOver(long stage_id, byte[] path);
     public static void setPrimToOver(long stage_id, string path)
     {
-        pxr_usd_setPrimToOver(stage_id, Encoding.UTF8.GetBytes(path));
+        pxr_usd_setPrimToOver(stage_id, global::usd.exporter.revit.stringutil.toCString(path));
     }
 }
 }

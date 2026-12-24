@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: pass strings to native code as NUL-terminated UTF-8 (stringutil.toCString)
 //
 
 using System;
@@ -17,7 +18,7 @@ public class stage
 
     public static bool setVariantEditTarget(long stage_id, string prim_path, string set_name, string option_name)
     {
-        return pxr_usd_stageSetVariantEditTarget(stage_id, Encoding.UTF8.GetBytes(prim_path), Encoding.UTF8.GetBytes(set_name), Encoding.UTF8.GetBytes(option_name));
+        return pxr_usd_stageSetVariantEditTarget(stage_id, global::usd.exporter.revit.stringutil.toCString(prim_path), global::usd.exporter.revit.stringutil.toCString(set_name), global::usd.exporter.revit.stringutil.toCString(option_name));
     }
 
     [DllImport("usd_exporter_revit", EntryPoint = "pxr_usd_stageSetRootEditTarget", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]

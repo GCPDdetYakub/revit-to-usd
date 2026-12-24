@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
+// Modified by GCPD, 2026: pass strings to native code as NUL-terminated UTF-8 (stringutil.toCString)
 //
 
 using System;
@@ -18,7 +19,7 @@ public class log
     public static void info(string message, [CallerFilePath] string file = "", [CallerMemberName] string methodName = "")
     {
         file = file.Substring(file.LastIndexOf('\\') + 1);
-        usd_exporter_revit_log_info(Encoding.UTF8.GetBytes($"[{file}] [{methodName}] {message}"));
+        usd_exporter_revit_log_info(global::usd.exporter.revit.stringutil.toCString($"[{file}] [{methodName}] {message}"));
     }
 
     [DllImport("usd_exporter_revit", EntryPoint = "usd_exporter_revit_log_warning", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
@@ -27,7 +28,7 @@ public class log
     public static void warning(string message, [CallerFilePath] string file = "", [CallerMemberName] string methodName = "")
     {
         file = file.Substring(file.LastIndexOf('\\') + 1);
-        usd_exporter_revit_log_warning(Encoding.UTF8.GetBytes($"[{file}] [{methodName}] {message}"));
+        usd_exporter_revit_log_warning(global::usd.exporter.revit.stringutil.toCString($"[{file}] [{methodName}] {message}"));
     }
 
     [DllImport("usd_exporter_revit", EntryPoint = "usd_exporter_revit_log_error", ExactSpelling = false, CallingConvention = CallingConvention.Cdecl)]
@@ -36,7 +37,7 @@ public class log
     public static void error(string message, [CallerFilePath] string file = "", [CallerMemberName] string methodName = "")
     {
         file = file.Substring(file.LastIndexOf('\\') + 1);
-        usd_exporter_revit_log_error(Encoding.UTF8.GetBytes($"[{file}] [{methodName}] {message}"));
+        usd_exporter_revit_log_error(global::usd.exporter.revit.stringutil.toCString($"[{file}] [{methodName}] {message}"));
     }
 }
 }
