@@ -50,7 +50,8 @@ The original plugin was made mainly for English Revit and a single model. The fo
 | Glass, water, mirror | Water was opaque, glass and water lost their maps, mirrors were transparent | Glass and water with relief, mirrors reflect |
 | Identical families | Mirrored windows and fittings of different shapes could share one shape | Every instance keeps its own shape and mirroring |
 | Pipes | Diameter, system material and short pieces were sometimes lost | Outside diameter, the material of the system, short pieces, sloped pipes |
-| BIM parameters | Quotes, numbers and equal names could be written wrong | Written in full |
+| BIM parameters | Quotes, numbers and equal names could be written wrong; now and then a name or value got extra characters | Written in full and exactly |
+| Revit 2026 and 2027 graphics | With the plugin installed, accelerated graphics did not turn on: Revit has its own OpenUSD with the same file names | The plugin has its own OpenUSD under names of its own; both work side by side |
 | Export folders | Exports overwrote each other's materials | Every export is a folder of its own |
 
 ## 6. Installation

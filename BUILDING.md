@@ -1,4 +1,4 @@
-<!-- Modified by GCPD, 2026: build, components and debugging, retold from the original NVIDIA README (CC-BY-4.0), changed. -->
+<!-- Modified by GCPD, 2026: build, components and debugging, retold from the original NVIDIA README (CC-BY-4.0), changed; OpenUSD of our own, Revit 2024 SDK link. -->
 # Building Revit to USD
 
 ## Requirements
@@ -12,10 +12,30 @@
 
 ## Build
 
+On a clean computer the order is: one plugin build (it fetches the NVIDIA packages), the Revit 2024 link,
+OpenUSD of our own, then all variants with it.
+
 ```powershell
-pwsh tools\gcpd\build-all.ps1 -Version 1.0.0
-pwsh tools\gcpd\build-all.ps1 -Version 1.0.0 -Variants 'Revit2026.5+_net10'
+pwsh tools\gcpd\build-all.ps1 -Version 1.1.0 -Variants Revit2027_net10
+New-Item -ItemType Junction -Path _build\target-deps\revitdevkit_2024 -Target 'C:\Tools\_refs\Revit API\2024.3.60'
+pwsh tools\gcpd\build-openusd.ps1
+pwsh tools\gcpd\build-all.ps1 -Version 1.1.0 -UsdRoot C:\Tools\_build\openusd-rtu\install
+pwsh tools\gcpd\build-all.ps1 -Version 1.1.0 -UsdRoot C:\Tools\_build\openusd-rtu\install -Variants 'Revit2026.5+_net10'
 ```
+
+**Revit 2024.** The 2024 projects are NVIDIA's and take the Revit API from `_build\target-deps\revitdevkit_2024`
+(see `deps\target-deps.packman.xml`). The folder is not created by the build: make it a link to your Revit 2024 API
+references, as in the second line above. The link lives in `_build`; if `_build` is deleted, make it again.
+
+**OpenUSD of our own.** Revit 2026 and 2027 ship their own OpenUSD with the same file names as the NVIDIA package,
+and only the one loaded first works. `tools\gcpd\build-openusd.ps1` builds OpenUSD 26.08 from the official tag with
+names of its own: libraries `rtusd_*.dll`, namespace `rtusdInternal_v0_26_8`, plugin path variable
+`RTUSD_PXR_PLUGINPATH_NAME`; the prefix is set in one place in the script. MaterialX 1.39.5 (official archive,
+checked by SHA-256) is linked statically into `rtusd_usdMtlx.dll`, because Revit ships its own `MaterialX*.dll`.
+`-Source` is a local clone of [OpenUSD](https://github.com/PixarAnimationStudios/OpenUSD) (default `C:\Tools\_refs\USD\OpenUSD`;
+the script clones the tag from it into `-Work` and does not change it). It needs Git and a first plugin build (the script takes Python and oneTBB from `_build\target-deps`); it takes
+about 6 minutes. `-UsdRoot` (or the `GCPD_USD_ROOT` variable) makes `build-all.ps1` use it; without it the NVIDIA
+package is used, as in 1.0.0.
 
 `-Version` is written into the assemblies and shown in the About window. The results go to
 `_build\gcpd-plugins\<variant>\`, the build logs to `_build\gcpd-logs\`.
@@ -42,7 +62,7 @@ suites (`.\repo.bat test --suite core`) are kept unchanged; see the original REA
 - `source/UsdExporterRevitCore` — the export: reads the Revit view (`ExportContext`), materials, links, BIM data,
   and writes USD through native bindings.
 - `source/cpp`, `source/bindings` — the native library on OpenUSD and its C# bindings.
-- `tools/gcpd` — fork build script and [verification scripts](tools/gcpd/verify/README.md).
+- `tools/gcpd` — fork build scripts (plugin, OpenUSD) and [verification scripts](tools/gcpd/verify/README.md).
 
 Internal names (namespaces, assemblies, DLLs, native functions) are kept as in the original, so that updates of the
 original project can be merged.

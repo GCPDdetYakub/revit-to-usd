@@ -1,3 +1,12 @@
+<!-- Modified by GCPD, 2026: Revit to USD (GCPD fork) releases added above the NVIDIA history. -->
+# Revit to USD 1.1.0 (GCPD fork)
+- Fixed: with the plugin installed, accelerated graphics did not turn on in Revit 2026 and 2027. The plugin now uses its own build of OpenUSD 26.08 with names of its own (`rtusd_*.dll`), so it works side by side with the OpenUSD of Revit
+- Fixed: now and then names and values of properties got extra characters (strings were passed to the native core without a terminating NUL)
+- MaterialX 1.39.5 linked statically into `rtusd_usdMtlx.dll`, with its standard library; `.mtlx` files open through the bundled OpenUSD
+
+# Revit to USD 1.0.0 (GCPD fork)
+- First release of the fork; see README, section 5
+
 # 2.0
 - Updated to OpenUSD 26.08
 - Updated bundled Python runtime to 3.12.16
