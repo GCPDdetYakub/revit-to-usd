@@ -17,6 +17,7 @@
 #   powershell -ExecutionPolicy Bypass -File tools\gcpd\build-all.ps1 -Variants Revit2024_net48,Revit2027_net10
 #   powershell -ExecutionPolicy Bypass -File tools\gcpd\build-all.ps1 -RevitApiRoot "D:\Revit API"
 #   powershell -ExecutionPolicy Bypass -File tools\gcpd\build-all.ps1 -Version 1.0.0-beta.3
+#   powershell -ExecutionPolicy Bypass -File tools\gcpd\build-all.ps1 -UsdRoot C:\Tools\_build\openusd-rtu\install
 
 [CmdletBinding()]
 param(
@@ -25,7 +26,9 @@ param(
     # Root folder with Revit API references (<root>\<build>\RevitAPI.dll). Default comes from the projects.
     [string]$RevitApiRoot,
     # Revit to USD release version, shown in the About dialog (SemVer, e.g. 1.0.0-beta.2).
-    [string]$Version = '1.0.0-beta.2'
+    [string]$Version = '1.0.0-beta.2',
+    # OpenUSD built by tools\gcpd\build-openusd.ps1 (names of its own) instead of the NVIDIA packman package.
+    [string]$UsdRoot
 )
 
 $ErrorActionPreference = 'Stop'
@@ -84,6 +87,16 @@ if (-not (Get-Command dotnet.exe -ErrorAction SilentlyContinue)) { throw '.NET S
 
 New-Item -ItemType Directory -Force $OutRoot, $LogRoot | Out-Null
 
+# OpenUSD of our own: passed to cmake/UsdExporterRevitUSD.cmake through the environment.
+if ($UsdRoot) {
+    $UsdRoot = (Resolve-Path $UsdRoot).Path
+    if (-not (Test-Path (Join-Path $UsdRoot 'include\pxr\pxr.h'))) { throw "OpenUSD not found: $UsdRoot\include\pxr\pxr.h" }
+    $env:GCPD_USD_ROOT = $UsdRoot
+    Write-Host "OpenUSD: $UsdRoot"
+} else {
+    Remove-Item Env:GCPD_USD_ROOT -ErrorAction SilentlyContinue
+}
+
 # repo.bat (update_version) rewrites these files on every build; keep our versions.
 $Preserved = @(
     'VERSION.md',
@@ -115,6 +128,8 @@ function Build-Core([int]$year) {
     $log = Join-Path $LogRoot "core-$year.log"
     $coreDll = Join-Path $LibDir 'usd_exporter_revit.dll'
     $saved = Save-Preserved
+    # The install folder keeps OpenUSD libraries of an earlier build (e.g. another prefix); start it empty.
+    if (Test-Path $LibDir) { Remove-Item -Recurse -Force $LibDir }
     Write-Host "[$year] native core (repo.bat build) ..."
     $prevDir = [Environment]::CurrentDirectory
     try {
