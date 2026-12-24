@@ -58,21 +58,22 @@ The original plugin was made mainly for English Revit and a single model. The fo
 
 Download the archive for your Revit from [Releases](https://github.com/GCPDdetYakub/revit-to-usd/releases):
 
-| Revit | Archive | Checked |
+| Revit | Archive | Checked in Revit |
 | --- | --- | --- |
-| 2021 | `RevitToUsd_<version>_Revit2021_net48.zip` | yes |
-| 2022 | `RevitToUsd_<version>_Revit2022_net48.zip` | yes |
-| 2023 | `RevitToUsd_<version>_Revit2023_net48.zip` | yes |
-| 2024 | `RevitToUsd_<version>_Revit2024_net48.zip` | yes |
+| 2021 | `RevitToUsd_<version>_Revit2021_net48.zip` | 1.0.0; 1.1.0 (as rc.2) |
+| 2022 | `RevitToUsd_<version>_Revit2022_net48.zip` | 1.0.0; 1.1.0 built only |
+| 2023 | `RevitToUsd_<version>_Revit2023_net48.zip` | 1.0.0; 1.1.0 built only |
+| 2024 | `RevitToUsd_<version>_Revit2024_net48.zip` | 1.0.0; 1.1.0 built only |
 | 2025.0 – 2025.4 | `RevitToUsd_<version>_Revit2025.0-2025.4_net8.zip` | built only |
-| 2025.5 and later | `RevitToUsd_<version>_Revit2025.5-plus_net10.zip` | yes |
+| 2025.5 and later | `RevitToUsd_<version>_Revit2025.5-plus_net10.zip` | 1.0.0; 1.1.0 built only |
 | 2026.0 – 2026.4 | `RevitToUsd_<version>_Revit2026.0-2026.4_net8.zip` | built only |
-| 2026.5 and later | `RevitToUsd_<version>_Revit2026.5-plus_net10.zip` | yes |
-| 2027 | `RevitToUsd_<version>_Revit2027_net10.zip` | yes |
+| 2026.5 and later | `RevitToUsd_<version>_Revit2026.5-plus_net10.zip` | 1.0.0; 1.1.0 (as rc.1, in 2026.5) |
+| 2027 | `RevitToUsd_<version>_Revit2027_net10.zip` | 1.0.0; 1.1.0 (as own-usd.2, in 2027.4) |
 
 Revit 2025 and 2026 changed their .NET version with update 5, so they need different archives. The update is shown
-in Revit → About. After updating Revit from x.4 to x.5, replace the archive. "Built only" means there was no such
-Revit to check it on.
+in Revit → About. After updating Revit from x.4 to x.5, replace the archive. "Built only" means it was not checked in
+that Revit: for 2025.0–2025.4 and 2026.0–2026.4 there was no such Revit, the other 1.1.0 archives were not checked
+again because their OpenUSD is the same as in the checked ones.
 
 1. Close Revit.
 2. **Unblock the archive** before unpacking: right-click the `.zip` → Properties → tick **Unblock** → OK.
@@ -155,8 +156,11 @@ share it carefully.
 - Compared by eye in Revit, Omniverse and Blender; positions of families compared with Revit.
 - The standard OpenUSD checks (`usdchecker`), our scripts for paths, texture size and mirroring
   ([tools/gcpd/verify](tools/gcpd/verify/README.md)).
-- Checked in Revit 2021, 2022, 2023, 2024, 2025.5, 2026.5 and 2027.4; the 2025.0–2025.4 and 2026.0–2026.4 archives
-  are built only.
+- 1.0.0 was checked in Revit 2021, 2022, 2023, 2024, 2025.5, 2026.5 and 2027.4; the 2025.0–2025.4 and 2026.0–2026.4
+  archives are built only.
+- 1.1.0 was checked in Revit as release candidates with the same OpenUSD: rc.2 in Revit 2021, rc.1 in Revit 2026.5,
+  own-usd.2 in Revit 2027.4. The other 1.1.0 archives are built only. Outside Revit every archive was checked with the
+  core: the scene, strings (`cstring_test`), and loading together with the OpenUSD of Revit 2026 and 2027.
 
 ## 12. For developers
 
