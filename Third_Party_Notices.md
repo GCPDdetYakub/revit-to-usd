@@ -1,4 +1,4 @@
-<!-- Modified by GCPD, 2026: added System.Drawing.Common and System.Windows.Extensions 10.0.0 for .NET 10 builds -->
+<!-- Modified by GCPD, 2026: added System.Drawing.Common and System.Windows.Extensions 10.0.0 for .NET 10 builds; MaterialX 1.39.5 statically linked into rtusd_usdMtlx.dll with its standard library -->
 # Third-Party Notices
 
 The usd-exporter-revit is built on, links
@@ -29,7 +29,7 @@ document is provided for attribution and license-compliance purposes.
 | Component | Version |
 | --- | --- |
 | [Boost](https://www.boost.org/) | 1.82.0 |
-| [MaterialX](https://github.com/AcademySoftwareFoundation/MaterialX) | 1.39.3 |
+| [MaterialX](https://github.com/AcademySoftwareFoundation/MaterialX) | 1.39.5 |
 | [oneTBB](https://github.com/oneapi-src/oneTBB) | 2021.13.0 |
 | [PEGTL](https://github.com/taocpp/PEGTL) | 3.2.7 |
 | [pybind11](https://github.com/pybind/pybind11) | OpenUSD 26.08 |
@@ -379,7 +379,7 @@ linked into the OpenUSD or CPython libraries.
 | [expat](https://github.com/libexpat/libexpat) | 2.9.0 | MIT | linked by CPython |
 | [idna](https://github.com/kjd/idna) | 3.18 | BSD-3-Clause | vendored by pip |
 | [libffi](https://github.com/libffi/libffi) | 3.4.4 | MIT | linked by CPython |
-| [MaterialX](https://github.com/AcademySoftwareFoundation/MaterialX) | 1.39.3 | Apache-2.0 | statically linked into `usd_usdMtlx.dll` |
+| [MaterialX](https://github.com/AcademySoftwareFoundation/MaterialX) | 1.39.5 | Apache-2.0 | statically linked into `rtusd_usdMtlx.dll`; its standard library (`.mtlx`) in `usd/usdMtlx/resources/libraries` |
 | [msgpack-python](https://github.com/msgpack/msgpack-python) | 1.1.2 | Apache-2.0 | vendored by pip |
 | [oneTBB](https://github.com/oneapi-src/oneTBB) | 2021.13.0 | Apache-2.0 | `tbb12.dll` |
 | [OpenSSL](https://www.openssl.org/) | 3.5.9 | Apache-2.0 | linked by CPython |
@@ -553,7 +553,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-### MaterialX 1.39.3
+### MaterialX 1.39.5
 
 ```text
 Apache License
