@@ -140,7 +140,7 @@ internal class ExportContext : IExportContext, IDisposable
                 List<MeshData> meshData = ec.IsInstance() ? ec.GetPrototypeMeshData() : ec.Collapse();
                 if (!ec.IsInstance())
                 {
-                    elementOrigin = getElementOrigin(ec);
+                    elementOrigin = meshData.Count > 0 ? getElementOrigin(ec) : null;
                     if (elementOrigin != null)
                     {
                         // into the frame of the element in double precision, before the points are rounded to float
@@ -323,10 +323,18 @@ internal class ExportContext : IExportContext, IDisposable
     }
 
     // The origin from Exporter.ElementOrigin, only for an element without a transform of its own: not a family
-    // instance, not a user-mapped family type, not imported DWG placed by its symbol (see the end of OnElementEnd).
+    // instance, not a user-mapped family type, not imported DWG placed by its symbol (see the end of OnElementEnd),
+    // and only when all its geometry is the meshes moved into the frame of the element in OnElementEnd.
     private Transform getElementOrigin(ElementContext ec)
     {
         if (Exporter.ElementOrigin == null || ec.IsInstance())
+        {
+            return null;
+        }
+        // Round pipes are written as Cylinder before the view, in scene coordinates; they are written as before.
+        // The same for anything else already under the Xform of the element: it is not moved into the frame of the
+        // element here, so the origin must not go on the Xform (better no origin than a part out of place).
+        if (ExportManager.IsCylinder(_element) || ec.Prim.Children.Count > 0)
         {
             return null;
         }

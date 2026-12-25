@@ -24,7 +24,8 @@ public static class Exporter
     // or null. If it returns a transform, the points and normals of the element are moved into that frame in double
     // precision before they are written, and the same transform is put on the Xform of the element, so the element
     // stays where it was. Family instances, imported DWG placed by its symbol and user-mapped family types already
-    // have a transform of their own and are not changed. Without it (null) the export is the same as before.
+    // have a transform of their own and are not changed. Round pipes (written as Cylinder) and elements with anything
+    // else under their Xform besides these meshes are written as before. Without it (null) the export is the same as before.
     // ExportView resets it when it ends, whatever the result, so it never carries over to the next export.
     public delegate Transform ElementOriginProvider(Element element, Document document);
     public static ElementOriginProvider ElementOrigin { get; set; }
