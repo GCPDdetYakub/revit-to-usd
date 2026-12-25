@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: categories by BuiltInCategory (names are localized)
+// Modified by GCPD, 2026: categories by BuiltInCategory (names are localized); Part.Collapse moves normals with the points
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Lighting;
@@ -325,9 +325,36 @@ internal class Part
                 {
                     m.Points[i] = this.LocalTransform.OfPoint(m.Points[i]);
                 }
+                TransformNormals(m, this.LocalTransform);
             }
         }
         return output;
+    }
+
+    // Normals are directions: they follow the linear part of the transform (no offset) through its inverse
+    // transpose, which is right for rotation, mirroring and scale, and get unit length again.
+    // A list that does not match the points is left as is (Mesh drops such normals anyway).
+    // If a normal collapses to zero, the normals of this mesh are dropped.
+    internal static void TransformNormals(MeshData m, Transform t)
+    {
+        if (m.Normals == null || m.Normals.Count == 0 || m.Normals.Count != m.Points.Count || t.IsIdentity)
+        {
+            return;
+        }
+        Transform inv = t.Inverse;
+        XYZ c0 = inv.BasisX, c1 = inv.BasisY, c2 = inv.BasisZ;
+        for (int i = 0; i < m.Normals.Count; i++)
+        {
+            XYZ n = m.Normals[i];
+            XYZ r = new XYZ(c0.DotProduct(n), c1.DotProduct(n), c2.DotProduct(n));
+            double len = r.GetLength();
+            if (len < 1e-12 || double.IsNaN(len))
+            {
+                m.Normals.Clear();
+                return;
+            }
+            m.Normals[i] = r / len;
+        }
     }
 
     public void ToString(ref string s, int tabCount)

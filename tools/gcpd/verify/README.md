@@ -111,3 +111,15 @@ tools\gcpd\verify\cstring_test\bin\Release\net8.0\cstring_test.exe <folder with 
 
 `-p:BindingsDir=<folder>` builds it against another copy of `source\bindings` (for example, the code before
 the fix: there it fails).
+
+## check_normals.py
+
+Normals check: for every triangle the vertex normals must point the way of the triangle itself (cross product
+of its edges in vertex order, with the mesh orientation). Finds normals left in the frame of a rotated part
+while its points were moved (1.1.0 and earlier; for example curtain wall mullions).
+
+```
+hython tools\gcpd\verify\check_normals.py <file.usd[c]> [--angle 60] [--show 5]
+```
+
+Results by category, then the total; exit code 1 if wrong triangles are found.
