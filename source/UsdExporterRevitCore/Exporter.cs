@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: Revit 2021-2023 support; OpenOptions.IgnoreExtensibleStorageSchemaConflict is not available in Revit 2021; Revit 2027 support; every export is written to its own folder; rooms and spaces of nested links, unloaded links are skipped; rooms of a link by the placement of its instance
+// Modified by GCPD, 2026: Revit 2021-2023 support; OpenOptions.IgnoreExtensibleStorageSchemaConflict is not available in Revit 2021; Revit 2027 support; every export is written to its own folder; rooms and spaces of nested links, unloaded links are skipped; rooms of a link by the placement of its instance; element origin for callers (ElementOrigin)
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
@@ -19,6 +19,69 @@ namespace UsdExporterRevitCore
 /// </summary>
 public static class Exporter
 {
+    // Element origin, set by the calling code before ExportView (for example, by another add-in that shares this core).
+    // For an element of the view (or of a link, with the link document) it returns the origin and axes of the element,
+    // or null. If it returns a transform, the points and normals of the element are moved into that frame in double
+    // precision before they are written, and the same transform is put on the Xform of the element, so the element
+    // stays where it was. Family instances, imported DWG placed by its symbol and user-mapped family types already
+    // have a transform of their own and are not changed. Without it (null) the export is the same as before.
+    // ExportView resets it when it ends, whatever the result, so it never carries over to the next export.
+    public delegate Transform ElementOriginProvider(Element element, Document document);
+    public static ElementOriginProvider ElementOrigin { get; set; }
+
+    private static int elementOriginWarnings = 0;
+    private const int MaxElementOriginWarnings = 20;
+
+    // Calls ElementOrigin; an error of the calling code or an unusable transform means "no origin" and a warning.
+    internal static Transform TryGetElementOrigin(Element element)
+    {
+        ElementOriginProvider provider = ElementOrigin;
+        if (provider == null || element == null)
+        {
+            return null;
+        }
+        string problem;
+        Transform t = null;
+        try
+        {
+            t = provider(element, element.Document);
+            if (t == null)
+            {
+                return null;
+            }
+            problem = CheckOrigin(t);
+        }
+        catch (Exception ex)
+        {
+            problem = "exception: " + ex.Message;
+        }
+        if (problem == null)
+        {
+            return t;
+        }
+        if (++elementOriginWarnings <= MaxElementOriginWarnings)
+        {
+            usd.exporter.revit.log.warning($"Element origin not used for element {element.Id.GetValue()}: {problem}");
+        }
+        return null;
+    }
+
+    private static string CheckOrigin(Transform t)
+    {
+        foreach (XYZ v in new XYZ[] { t.Origin, t.BasisX, t.BasisY, t.BasisZ })
+        {
+            if (double.IsNaN(v.X) || double.IsNaN(v.Y) || double.IsNaN(v.Z) || double.IsInfinity(v.X) || double.IsInfinity(v.Y) || double.IsInfinity(v.Z))
+            {
+                return "not a finite transform";
+            }
+        }
+        if (Math.Abs(t.Determinant) < 1e-9)
+        {
+            return "degenerate axes";
+        }
+        return null;
+    }
+
     private static EventHandler<ProgressUpdate> OnProgressUpdate;
     private static ProgressUpdate _progress;
     private static int _cancelRequested;
@@ -54,6 +117,7 @@ public static class Exporter
     public static Result ExportView(UIApplication app, View3D view, UsdExporterRevitSettings settings, bool ownFolder = true)
     {
         bool temporaryViewSettings = false;
+        elementOriginWarnings = 0;
         try
         {
             return ExportViewCore(app, view, settings, ownFolder, ref temporaryViewSettings);
@@ -76,6 +140,11 @@ public static class Exporter
             {
                 ExportManager.RemoveTemporaryViewSettings(view, app.ActiveUIDocument);
             }
+            if (elementOriginWarnings > MaxElementOriginWarnings)
+            {
+                usd.exporter.revit.log.warning($"Element origin not used for {elementOriginWarnings} elements in all, see the first {MaxElementOriginWarnings} above");
+            }
+            ElementOrigin = null;
         }
     }
 

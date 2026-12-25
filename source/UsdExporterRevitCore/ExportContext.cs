@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright (c) 2023-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 // SPDX-License-Identifier: Apache-2.0
-// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms; prototypes are found by the shape of the geometry; skipped and nested links restore the state of their parent; categories by BuiltInCategory; one path for the main model and links, nested links at any depth; color of elements without a material; placement of a link read from its instance; lights in the chosen coordinate system
+// Modified by GCPD, 2026: InstanceNode.GetSymbolId() before Revit 2023; do not re-apply mirroring to instance transforms; prototypes are found by the shape of the geometry; skipped and nested links restore the state of their parent; categories by BuiltInCategory; one path for the main model and links, nested links at any depth; color of elements without a material; placement of a link read from its instance; lights in the chosen coordinate system; element origin (Exporter.ElementOrigin) for elements without a transform of their own
 //
 using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Lighting;
@@ -131,12 +131,30 @@ internal class ExportContext : IExportContext, IDisposable
             usd.exporter.revit.log.info(_ec.Last().ToString());
 #endif
             ElementContext ec = _ec.Last();
+            Transform elementOrigin = null;
 
             // if it shouldn't be instanced, make a regular mesh
             if (!ec.ShouldInstance())
             {
                 // if it is an instance, we use the prototype mesh (centered around the origin) and transform later
                 List<MeshData> meshData = ec.IsInstance() ? ec.GetPrototypeMeshData() : ec.Collapse();
+                if (!ec.IsInstance())
+                {
+                    elementOrigin = getElementOrigin(ec);
+                    if (elementOrigin != null)
+                    {
+                        // into the frame of the element in double precision, before the points are rounded to float
+                        Transform inv = elementOrigin.Inverse;
+                        foreach (MeshData m in meshData)
+                        {
+                            for (int i = 0; i < m.Points.Count; i++)
+                            {
+                                m.Points[i] = inv.OfPoint(m.Points[i]);
+                            }
+                            Part.TransformNormals(m, inv);
+                        }
+                    }
+                }
                 foreach (MeshData m in meshData)
                 {
                     Mesh mesh = new Mesh(ec.Prim.StageId, $"Mesh_{m.MaterialId}", ec.Prim, m);
@@ -280,6 +298,10 @@ internal class ExportContext : IExportContext, IDisposable
                     }
                 }
 
+                if (elementOrigin != null)
+                {
+                    t = elementOrigin;
+                }
                 xform.SetTransform(t);
             }
             _ec.RemoveAt(_ec.Count - 1);
@@ -298,6 +320,25 @@ internal class ExportContext : IExportContext, IDisposable
         {
             usd.exporter.revit.log.warning($"[PERF] Slow element geometry | ElementId: {elementId.GetValue()} | Duration: {_elementTimer.ElapsedMilliseconds} ms");
         }
+    }
+
+    // The origin from Exporter.ElementOrigin, only for an element without a transform of its own: not a family
+    // instance, not a user-mapped family type, not imported DWG placed by its symbol (see the end of OnElementEnd).
+    private Transform getElementOrigin(ElementContext ec)
+    {
+        if (Exporter.ElementOrigin == null || ec.IsInstance())
+        {
+            return null;
+        }
+        if (ExportManager.Settings.Mappings.FamilyTypes.UserMapped.Any(f => f.Id == ec.TypeId))
+        {
+            return null;
+        }
+        if (ec.Meshes.Count == 0 && ec.Parts.Any(p => !p.HasMeshes() && p.ObjectTypeName == "FamilySymbol"))
+        {
+            return null;
+        }
+        return Exporter.TryGetElementOrigin(_element);
     }
 
     public RenderNodeAction OnFaceBegin(FaceNode node)

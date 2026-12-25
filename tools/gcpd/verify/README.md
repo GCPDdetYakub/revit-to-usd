@@ -123,3 +123,14 @@ hython tools\gcpd\verify\check_normals.py <file.usd[c]> [--angle 60] [--show 5]
 ```
 
 Results by category, then the total; exit code 1 if wrong triangles are found.
+
+## check_origin.py
+
+Element origin check (`Exporter.ElementOrigin`): two exports of the same view, without and with the function.
+Every point of every mesh must be in the same place in the scene; only the split between the points and the
+Xform of the element may differ. Without the origin, points far from the origin are rounded to float in scene
+coordinates (up to about 1 mm at 10 km), hence the default tolerance.
+
+```
+hython tools\gcpd\verify\check_origin.py <without.usd[c]> <with.usd[c]> [--tol-mm 1.0] [--show 10]
+```
