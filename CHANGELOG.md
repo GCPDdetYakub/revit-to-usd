@@ -1,4 +1,8 @@
 <!-- Modified by GCPD, 2026: Revit to USD (GCPD fork) releases added above the NVIDIA history. -->
+# Revit to USD 1.2.0 (GCPD fork)
+- Fixed: normals of rotated parts (curtain wall mullions and similar) stayed in the frame of the part while its points were turned, so these parts were lit wrong. The error was in the original NVIDIA code as well
+- Added `Exporter.ElementOrigin` for other add-ins that share the core: the origin of an element; its points are then written relative to it before they are rounded to float. Without it the export is the same as in 1.1.0
+
 # Revit to USD 1.1.0 (GCPD fork)
 - Fixed: with the plugin installed, accelerated graphics did not turn on in Revit 2026 and 2027. The plugin now uses its own build of OpenUSD 26.08 with names of its own (`rtusd_*.dll`), so it works side by side with the OpenUSD of Revit
 - Fixed: now and then names and values of properties got extra characters (strings were passed to the native core without a terminating NUL)

@@ -51,6 +51,7 @@ The original plugin was made mainly for English Revit and a single model. The fo
 | Identical families | Mirrored windows and fittings of different shapes could share one shape | Every instance keeps its own shape and mirroring |
 | Pipes | Diameter, system material and short pieces were sometimes lost | Outside diameter, the material of the system, short pieces, sloped pipes |
 | BIM parameters | Quotes, numbers and equal names could be written wrong; now and then a name or value got extra characters | Written in full and exactly |
+| Rotated parts | Normals stayed in the frame of the part while its points were turned: curtain wall mullions and similar parts were lit wrong | Normals turn with the points |
 | Revit 2026 and 2027 graphics | With the plugin installed, accelerated graphics did not turn on: Revit has its own OpenUSD with the same file names | The plugin has its own OpenUSD under names of its own; both work side by side |
 | Export folders | Exports overwrote each other's materials | Every export is a folder of its own |
 
@@ -60,20 +61,21 @@ Download the archive for your Revit from [Releases](https://github.com/GCPDdetYa
 
 | Revit | Archive | Checked in Revit |
 | --- | --- | --- |
-| 2021 | `RevitToUsd_<version>_Revit2021_net48.zip` | 1.0.0; 1.1.0 (as rc.2) |
-| 2022 | `RevitToUsd_<version>_Revit2022_net48.zip` | 1.0.0; 1.1.0 built only |
-| 2023 | `RevitToUsd_<version>_Revit2023_net48.zip` | 1.0.0; 1.1.0 built only |
-| 2024 | `RevitToUsd_<version>_Revit2024_net48.zip` | 1.0.0; 1.1.0 built only |
+| 2021 | `RevitToUsd_<version>_Revit2021_net48.zip` | 1.0.0; 1.1.0 (as rc.2); 1.2.0 built only |
+| 2022 | `RevitToUsd_<version>_Revit2022_net48.zip` | 1.0.0; 1.1.0 built only; 1.2.0 built only |
+| 2023 | `RevitToUsd_<version>_Revit2023_net48.zip` | 1.0.0; 1.1.0 built only; 1.2.0 built only |
+| 2024 | `RevitToUsd_<version>_Revit2024_net48.zip` | 1.0.0; 1.1.0 built only; 1.2.0 built only |
 | 2025.0 – 2025.4 | `RevitToUsd_<version>_Revit2025.0-2025.4_net8.zip` | built only |
-| 2025.5 and later | `RevitToUsd_<version>_Revit2025.5-plus_net10.zip` | 1.0.0; 1.1.0 built only |
+| 2025.5 and later | `RevitToUsd_<version>_Revit2025.5-plus_net10.zip` | 1.0.0; 1.1.0 built only; 1.2.0 built only |
 | 2026.0 – 2026.4 | `RevitToUsd_<version>_Revit2026.0-2026.4_net8.zip` | built only |
-| 2026.5 and later | `RevitToUsd_<version>_Revit2026.5-plus_net10.zip` | 1.0.0; 1.1.0 (as rc.1, in 2026.5) |
-| 2027 | `RevitToUsd_<version>_Revit2027_net10.zip` | 1.0.0; 1.1.0 (as own-usd.2, in 2027.4) |
+| 2026.5 and later | `RevitToUsd_<version>_Revit2026.5-plus_net10.zip` | 1.0.0; 1.1.0 (as rc.1, in 2026.5); 1.2.0 (as rc.1, in 2026.5) |
+| 2027 | `RevitToUsd_<version>_Revit2027_net10.zip` | 1.0.0; 1.1.0 (as own-usd.2, in 2027.4); 1.2.0 built only |
 
 Revit 2025 and 2026 changed their .NET version with update 5, so they need different archives. The update is shown
 in Revit → About. After updating Revit from x.4 to x.5, replace the archive. "Built only" means it was not checked in
 that Revit: for 2025.0–2025.4 and 2026.0–2026.4 there was no such Revit, the other 1.1.0 archives were not checked
-again because their OpenUSD is the same as in the checked ones.
+again because their OpenUSD is the same as in the checked ones; the 1.2.0 changes are in C# code common to all
+versions and were checked in Revit 2026.5.
 
 1. Close Revit.
 2. **Unblock the archive** before unpacking: right-click the `.zip` → Properties → tick **Unblock** → OK.
@@ -164,10 +166,17 @@ share it carefully.
   creator line), strings of 1–64 bytes through the bindings built from the source (`cstring_test`, .NET 8 and
   .NET Framework 4.8), and loading together with the OpenUSD of Revit 2026 and of Revit 2027 in both orders. The C#
   assemblies of the archives were not checked outside Revit.
+- 1.2.0 was checked in Revit as rc.1 in Revit 2026.5 (normals: the test model with curtain walls, every triangle
+  checked). The 2021 and 2027 archives are built only, the others are built from the same source. Outside Revit
+  the native core of the 2021, 2026.5 and 2027 archives was checked as for 1.1.0.
 
 ## 12. For developers
 
 How to build, what is inside and how to debug: [BUILDING.md](BUILDING.md).
+
+Another add-in that shares the core can give the origin of each element (`Exporter.ElementOrigin`, see its comment
+in `source/UsdExporterRevitCore/Exporter.cs`): walls, floors, roofs and curtain walls are then written relative to it
+before rounding. The plugin itself does not use it.
 
 ---
 
